@@ -277,17 +277,18 @@ async function enviarPuenteEmocional(userId, tipoEvento, esEspanol) {
         await sleep(3000);
         if (userStates.get(userId)?.duenoAtendio) return;
         if (tipoEvento === 'boda') {
-            await sendImage(userId, FIREBASE_URLS.imagenSobres, '\u2728 *Ejemplo real 1 \u2014 Boda* \u2728\n\n\ud83d\udc8d Juan Pablo & Adriana\n\ud83d\udd17 https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/');
+            const ejsBoda = getEjemplosBoda(clienteContador);
+            await sendImage(userId, ejsBoda[0].img, ejsBoda[0].caption);
             await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
-            await sendImage(userId, FIREBASE_URLS.imagenBoda2, '\ud83d\udc8c *Ejemplo real 2 \u2014 Boda* \u2728\n\nHugo & Nickole\n\ud83d\udc49 https://invitarts.com/boda-hugo-nickole-una-celebracion-unica-muestras/');
+            await sendImage(userId, ejsBoda[1].img, ejsBoda[1].caption);
         } else if (tipoEvento === 'xv') {
-            await sendImage(userId, FIREBASE_URLS.imagenLucy, '*Ejemplo 1* \ud83c\udf38\u2728\n\nLucy te invita a vivir su cuento de hadas. \ud83d\udc51\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-oficial/');
+            await sendImage(userId, FIREBASE_URLS.imagenLucy, '\ud83c\udf38 *Ejemplo 1 \u2014 XV A\u00f1os* \ud83c\udf38\u2728\n\nLucy te invita a vivir su cuento de hadas. \ud83d\udc51\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-oficial/');
             await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
-            await sendImage(userId, FIREBASE_URLS.imagenRafaela, '*Ejemplo 2* \ud83c\udf38\u2728\n\nRafaela te invita a descubrir c\u00f3mo contin\u00faa su historia. \ud83d\udc51\ud83d\udc95\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/');
+            await sendImage(userId, FIREBASE_URLS.imagenRafaela, '\ud83c\udf38 *Ejemplo 2 \u2014 XV A\u00f1os* \ud83c\udf38\u2728\n\nRafaela te invita a descubrir c\u00f3mo contin\u00faa su historia. \ud83d\udc51\ud83d\udc95\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/');
         } else {
-            await sendImage(userId, FIREBASE_URLS.imagenSobres, '\u2728 *Ejemplo 1 \u2014 Boda* \u2728\n\ud83d\udd17 https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/');
+            await sendImage(userId, FIREBASE_SHOWERBABY, '\ud83c\udf89 *Ejemplo 1* \u2728\n\nUna revelaci\u00f3n de g\u00e9nero que enamor\u00f3 a todos los invitados. \ud83d\udc76\ud83d\udc9b\n\ud83d\udc49 https://invitarts.com/revelacion-de-genero-una-celebracion-unica/');
             await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
-            await sendImage(userId, FIREBASE_URLS.imagenLia, '\ud83c\udf38 *Ejemplo real 2 \u2014 Quince a\u00f1os* \ud83c\udf38\n\ud83d\udd17 https://invitartes.com/invitacion-xv-anos-lia-haro/');
+            await sendImage(userId, FIREBASE_BAUTIZO, '\ud83d\udc4b *Ejemplo 2* \u2728\n\nSamara recibi\u00f3 su bautizo con una invitaci\u00f3n que sus pap\u00e1s guardan con cari\u00f1o. \ud83d\ude4f\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/');
         }
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
         await sendText(userId, 'Sus invitados confirmaron directo desde ah\u00ed \u2014 sin llamadas, sin perseguir a nadie. \ud83d\ude0a');
@@ -862,18 +863,27 @@ async function enviarSecuencia(userId, esEspanol, tipoEvento, phone) {
             ? '\u00a1Hola! \ud83d\udc4b Le saludamos de *Invitartes*, con gusto le contamos sobre nuestras invitaciones digitales \u2728\n\n\u00bfSab\u00eda que su invitaci\u00f3n puede ser toda una experiencia? \ud83e\udd29\n\n\ud83c\udfa8 Crea invitaciones ilimitadas y personalizadas\n\ud83c\udfb5 Con m\u00fasica, fotos y videos incluidos\n\ud83d\udcac Recibe y ve todos los mensajes de sus invitados\n\ud83d\udcf8 Sus invitados pueden subir sus fotos directamente, \u00a1creando un \u00e1lbum compartido en tiempo real!\n\u2705 Confirmaciones en tiempo real\n\ud83c\udf0d Llega a todo el mundo en segundos\n\ud83d\udcca *Plataforma privada* con contadores en tiempo real, fecha m\u00e1xima de confirmaci\u00f3n, invitaciones ilimitadas y esc\u00e1ner QR opcional'
             : 'Hello! \ud83d\udc4b Greetings from *Invitartes*! \u2728\n\nDid you know your invitation can be a whole experience? \ud83e\udd29\n\n\ud83c\udfa8 Unlimited personalized invitations\n\ud83c\udfb5 Music, photos and videos included\n\ud83d\udcac View all guest messages\n\ud83d\udcf8 Guests upload photos creating a shared album in real time!\n\u2705 Real-time confirmations\n\ud83c\udf0d Reaches anywhere instantly\n\ud83d\udcca Private platform with unlimited invitations and optional QR scanner');
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
-        await sendImage(userId, FIREBASE_URLS.imagenSobres, esEspanol
-            ? '\u2728 *Ejemplo real 1 \u2014 Boda* \u2728\n\n\ud83d\udc8d Dos almas, un destino... \ud83c\udf39\n\ud83d\udd17 https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/'
-            : '\u2728 *Real example 1 \u2014 Wedding* \u2728\n\n\ud83d\udc8d Two souls, one destiny... \ud83c\udf39\n\ud83d\udd17 https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/');
-        await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
-        if (tipoEvento === 'otro') {
-            await sendImage(userId, FIREBASE_URLS.imagenLia, esEspanol
-                ? '\ud83c\udf38 *Ejemplo real 2 \u2014 Quince a\u00f1os* \ud83c\udf38\n\ud83d\udd17 https://invitartes.com/invitacion-xv-anos-lia-haro/'
-                : '\ud83c\udf38 *Real example 2 \u2014 Sweet 15* \ud83c\udf38\n\ud83d\udd17 https://invitartes.com/invitacion-xv-anos-lia-haro/');
+        if (tipoEvento === 'boda') {
+            const ejsBoda2 = getEjemplosBoda(clienteContador);
+            await sendImage(userId, ejsBoda2[0].img, ejsBoda2[0].caption);
+            await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
+            await sendImage(userId, ejsBoda2[1].img, ejsBoda2[1].caption);
+        } else if (tipoEvento === 'xv') {
+            await sendImage(userId, FIREBASE_URLS.imagenLucy, esEspanol
+                ? '\ud83c\udf38 *Ejemplo 1 \u2014 XV A\u00f1os* \ud83c\udf38\u2728\n\nLucy te invita a vivir su cuento de hadas. \ud83d\udc51\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-oficial/'
+                : '\ud83c\udf38 *Example 1 \u2014 Sweet 15* \ud83c\udf38\u2728\n\nLucy invites you to live her fairy tale. \ud83d\udc51\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-oficial/');
+            await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
+            await sendImage(userId, FIREBASE_URLS.imagenRafaela, esEspanol
+                ? '\ud83c\udf38 *Ejemplo 2 \u2014 XV A\u00f1os* \ud83c\udf38\u2728\n\nRafaela te invita a descubrir c\u00f3mo contin\u00faa su historia. \ud83d\udc51\ud83d\udc95\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/'
+                : '\ud83c\udf38 *Example 2 \u2014 Sweet 15* \ud83c\udf38\u2728\n\nRafaela invites you to discover how her story continues. \ud83d\udc51\ud83d\udc95\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/');
         } else {
-            await sendImage(userId, FIREBASE_URLS.imagenBoda2, esEspanol
-                ? '\ud83d\udc8c *Un amor que se viste de blanco y negro...*\n\nHugo & Nickole\n\ud83d\udc49 https://invitarts.com/boda-hugo-nickole-una-celebracion-unica-muestras/ \ud83d\udda4\ud83e\uddd1\u200d\ud83e\udd1d\u200d\ud83e\uddd1'
-                : '\ud83d\udc8c *A love dressed in black and white...*\n\nHugo & Nickole\n\ud83d\udc49 https://invitarts.com/boda-hugo-nickole-una-celebracion-unica-muestras/');
+            await sendImage(userId, FIREBASE_SHOWERBABY, esEspanol
+                ? '\ud83c\udf89 *Ejemplo 1* \u2728\n\nUna revelaci\u00f3n de g\u00e9nero que enamor\u00f3 a todos los invitados. \ud83d\udc76\ud83d\udc9b\n\ud83d\udc49 https://invitarts.com/revelacion-de-genero-una-celebracion-unica/'
+                : '\ud83c\udf89 *Example 1* \u2728\n\nA gender reveal that everyone loved. \ud83d\udc76\ud83d\udc9b\n\ud83d\udc49 https://invitarts.com/revelacion-de-genero-una-celebracion-unica/');
+            await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
+            await sendImage(userId, FIREBASE_BAUTIZO, esEspanol
+                ? '\ud83d\udc4b *Ejemplo 2* \u2728\n\nSamara recibi\u00f3 su bautizo con una invitaci\u00f3n que sus pap\u00e1s guardan con cari\u00f1o. \ud83d\ude4f\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/'
+                : '\ud83d\udc4b *Example 2* \u2728\n\nSamara celebrated her baptism with an invitation her parents treasure. \ud83d\ude4f\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/');
         }
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
         await sendImage(userId, FIREBASE_URLS.imagenCatalogo, esEspanol
