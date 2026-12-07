@@ -15,7 +15,7 @@ const seguimientoPersona = new Map();
 
 const BASE = 'https://firebasestorage.googleapis.com/v0/b/invitartes-bot.firebasestorage.app/o/';
 const FIREBASE_URLS = {
-    audio:             'https://firebasestorage.googleapis.com/v0/b/invitartes-bot.firebasestorage.app/o/AudioExplicativo.mp3?alt=media',
+    audio:             'https://firebasestorage.googleapis.com/v0/b/invitartes-bot.firebasestorage.app/o/deloxe.ogg?alt=media&token=ea22aecc-12bb-4c07-a943-740c27390c36',
     imagenPlataformas: BASE + 'plataformas_11zon_11zon%20(1).webp?alt=media&token=ba0c3864-e844-4339-9486-efabeb5528a2',
     imagenSobres:      BASE + 'JAlove.webp?alt=media&token=8ac373fa-f9a6-496e-aa96-7bfd20db85a1',
     imagenBoda2:       BASE + 'negro.webp?alt=media&token=89dd36ae-6e03-45d9-ae4a-8bba71a02315',
@@ -173,7 +173,7 @@ async function sendImage(jid, url, caption) {
 }
 async function sendAudio(jid, url) {
     if (!sock) return;
-    try { await sock.sendMessage(jid, { audio: { url }, mimetype: 'audio/mp4', ptt: false }); }
+    try { await sock.sendMessage(jid, { audio: { url }, mimetype: 'audio/ogg; codecs=opus', ptt: true }); }
     catch { console.log('\u26a0\ufe0f Error enviando audio'); }
 }
 async function enviarPreguntaIdioma(userId) {
