@@ -345,12 +345,64 @@ async function manejarOpcionMenuB(userId, opcionNum, esEspanol, phone) {
         let p2;
         if (estado.tipoEvento === 'xv') {
             p2 = esEspanol
-                ? '\ud83c\udf81 *Nuestros Paquetes*\n\n*ESSENTIAL* \u2014 $85\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/\n\n*DELUXE* \u2014 $105\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-carlita/#\n\n*\u00c9LITE* \u2014 $130 \ud83d\udc51\n\ud83d\udc49 https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/'
-                : '\ud83c\udf81 *Our Packages*\n\n*ESSENTIAL* \u2014 $85\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/\n\n*DELUXE* \u2014 $105\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-carlita/#\n\n*ELITE* \u2014 $130 \ud83d\udc51\n\ud83d\udc49 https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/';
+                ? '🎁 *Nuestros Paquetes*
+Todas nuestras invitaciones son completamente personalizadas 🎨
+
+*ESSENTIAL* — $85
+Basado en plantilla, una sola invitación para todos, sin fotos, sencillo y bonito.
+👉 (Ejemplo ESSENTIAL) https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/
+
+*DELUXE* — $105
+Diseño con nombre y número de pases personalizados + 4 fotos + música y plataforma de envíos.
+👉 (Ejemplo DELUXE) https://invitartes.com/erase-una-vez-mis-xv-anos-johanna/
+
+*ÉLITE* — $130 👑
+Todo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + íconos animados, animaciones premium, fecha máxima de confirmación y más.
+👉 (Ejemplo ÉLITE) https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/'
+                : '🎁 *Our Packages*
+All our invitations are completely personalized 🎨
+
+*ESSENTIAL* — $85
+Template-based.
+👉 (Example ESSENTIAL) https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/
+
+*DELUXE* — $105
+Custom design + 4 photos + music.
+👉 (Example DELUXE) https://invitartes.com/erase-una-vez-mis-xv-anos-johanna/
+
+*ELITE* — $130 👑
+Everything in Deluxe + *unlimited invitations* + up to 20 photos + premium animations.
+👉 (Example ELITE) https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/';
         } else {
             p2 = esEspanol
-                ? '\ud83c\udf81 *Nuestros Paquetes*\nTodas nuestras invitaciones son completamente personalizadas \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nBasado en plantilla, una sola invitaci\u00f3n para todos, sin fotos, sencillo y bonito.\n\ud83d\udc49 (Ejemplo ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 $105\nDise\u00f1o con nombre y n\u00famero de pases personalizados + 4 fotos + m\u00fasica y plataforma de env\u00edos.\n\ud83d\udc49 (Ejemplo DELUXE) https://invitartes.com/baby-shower-amelia-caridad-muestra/\n\n*\u00c9LITE* \u2014 $130 \ud83d\udc51\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + \u00edconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\ud83d\udc49 (Ejemplo \u00c9LITE) https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/'
-                : '\ud83c\udf81 *Our Packages*\nAll our invitations are completely personalized \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nTemplate-based, one invitation for all.\n\ud83d\udc49 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 $105\nCustom name + 4 photos + music.\n\ud83d\udc49 (Example DELUXE) https://invitartes.com/baby-shower-amelia-caridad-muestra/\n\n*ELITE* \u2014 $130 \ud83d\udc51\nEverything in Deluxe + unlimited invitations + up to 20 photos + premium animations.\n\ud83d\udc49 (Example ELITE) https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/';
+                ? '🎁 *Nuestros Paquetes*
+Todas nuestras invitaciones son completamente personalizadas 🎨
+
+*ESSENTIAL* — $85
+Basado en plantilla, una sola invitación para todos, sin fotos, sencillo y bonito.
+👉 (Ejemplo ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/
+
+*DELUXE* — $105
+Diseño con nombre y número de pases personalizados + 4 fotos + música y plataforma de envíos.
+👉 (Ejemplo DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/
+
+*ÉLITE* — $130 👑
+Todo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + íconos animados, animaciones premium, fecha máxima de confirmación y más.
+👉 (Ejemplo ÉLITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/'
+                : '🎁 *Our Packages*
+All our invitations are completely personalized 🎨
+
+*ESSENTIAL* — $85
+Template-based.
+👉 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/
+
+*DELUXE* — $105
+Custom name + 4 photos + music.
+👉 (Example DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/
+
+*ELITE* — $130 👑
+Everything in Deluxe + unlimited invitations + up to 20 photos + premium animations.
+👉 (Example ELITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/';
         }
         await sendImage(userId, imagenAbono, p2);
     }
@@ -794,20 +846,94 @@ async function enviarFlujoPaquetes(userId, esEspanol, tipoEvento, phone) {
         let paquetesText;
         if (tipoEvento === 'xv') {
             paquetesText = esEspanol
-                ? '\ud83c\udf81 *Nuestros Paquetes*\nTodas nuestras invitaciones son completamente personalizadas \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nBasado en plantilla, una sola invitaci\u00f3n para todos, sin fotos, sencillo y bonito.\n\ud83d\udc49 (Ejemplo ESSENTIAL) https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/\n\n*DELUXE* \u2014 $105\nDise\u00f1o con nombre y n\u00famero de pases personalizados + 4 fotos + m\u00fasica y plataforma de env\u00edos.\n\ud83d\udc49 (Ejemplo DELUXE) https://invitartes.com/erase-una-vez-mis-xv-anos-carlita/#\n\n*\u00c9LITE* \u2014 $130 \ud83d\udc51\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + \u00edconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\ud83d\udc49 (Ejemplo \u00c9LITE) https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/'
-                : '\ud83c\udf81 *Our Packages*\nAll our invitations are completely personalized \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nTemplate-based.\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/\n\n*DELUXE* \u2014 $105\nCustom design + 4 photos + music.\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-carlita/#\n\n*ELITE* \u2014 $130 \ud83d\udc51\nEverything in Deluxe + *unlimited invitations* + up to 20 photos + premium animations.\n\ud83d\udc49 https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/';
+                ? '🎁 *Nuestros Paquetes*
+Todas nuestras invitaciones son completamente personalizadas 🎨
+
+*ESSENTIAL* — $85
+Basado en plantilla, una sola invitación para todos, sin fotos, sencillo y bonito.
+👉 (Ejemplo ESSENTIAL) https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/
+
+*DELUXE* — $105
+Diseño con nombre y número de pases personalizados + 4 fotos + música y plataforma de envíos.
+👉 (Ejemplo DELUXE) https://invitartes.com/erase-una-vez-mis-xv-anos-johanna/
+
+*ÉLITE* — $130 👑
+Todo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + íconos animados, animaciones premium, fecha máxima de confirmación y más.
+👉 (Ejemplo ÉLITE) https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/'
+                : '🎁 *Our Packages*
+All our invitations are completely personalized 🎨
+
+*ESSENTIAL* — $85
+Template-based.
+👉 (Example ESSENTIAL) https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/
+
+*DELUXE* — $105
+Custom design + 4 photos + music.
+👉 (Example DELUXE) https://invitartes.com/erase-una-vez-mis-xv-anos-johanna/
+
+*ELITE* — $130 👑
+Everything in Deluxe + *unlimited invitations* + up to 20 photos + premium animations.
+👉 (Example ELITE) https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/';
         } else if (tipoEvento === 'boda') {
             paquetesText = esEspanol
-                ? '\ud83c\udf81 *Nuestros Paquetes*\nTodas nuestras invitaciones son completamente personalizadas \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nBasado en plantilla, una sola invitaci\u00f3n para todos, sin fotos, sencillo y bonito.\n\ud83d\udc49 (Ejemplo ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 $105\nDise\u00f1o con nombre y n\u00famero de pases personalizados + 4 fotos + m\u00fasica y plataforma de env\u00edos.\n\ud83d\udc49 (Ejemplo DELUXE) https://invitartes.com/baby-shower-amelia-caridad-muestra/\n\n*\u00c9LITE* \u2014 $130 \ud83d\udc51\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + \u00edconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\ud83d\udc49 (Ejemplo \u00c9LITE) https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/'
-                : '\ud83c\udf81 *Our Packages*\nAll our invitations are completely personalized \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nTemplate-based.\n\ud83d\udc49 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 $105\nCustom name + 4 photos + music.\n\ud83d\udc49 (Example DELUXE) https://invitartes.com/baby-shower-amelia-caridad-muestra/\n\n*ELITE* \u2014 $130 \ud83d\udc51\nEverything in Deluxe + unlimited invitations + up to 20 photos.\n\ud83d\udc49 (Example ELITE) https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/';
+                ? '🎁 *Nuestros Paquetes*
+Todas nuestras invitaciones son completamente personalizadas 🎨
+
+*ESSENTIAL* — $85
+Basado en plantilla, una sola invitación para todos, sin fotos, sencillo y bonito.
+👉 (Ejemplo ESSENTIAL) https://invitartes.com/invitacion-a-la-boda-de-javier-ivette/
+
+*DELUXE* — $105
+Diseño con nombre y número de pases personalizados + 4 fotos + música y plataforma de envíos.
+👉 (Ejemplo DELUXE) https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/
+
+*ÉLITE* — $130 👑
+Todo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + íconos animados, animaciones premium, fecha máxima de confirmación y más.
+👉 (Ejemplo ÉLITE) https://invitarts.com/boda-liz-jose-una-celebracion-unica-muestra/'
+                : '🎁 *Our Packages*
+All our invitations are completely personalized 🎨
+
+*ESSENTIAL* — $85
+Template-based, one invitation for all.
+👉 (Example ESSENTIAL) https://invitartes.com/invitacion-a-la-boda-de-javier-ivette/
+
+*DELUXE* — $105
+Custom name + 4 photos + music.
+👉 (Example DELUXE) https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/
+
+*ELITE* — $130 👑
+Everything in Deluxe + unlimited invitations + up to 20 photos + premium animations.
+👉 (Example ELITE) https://invitarts.com/boda-liz-jose-una-celebracion-unica-muestra/';
         } else {
             paquetesText = esEspanol
-                ? (clienteContador % 2 === 0
-                    ? '\ud83c\udf81 *Nuestros Paquetes*\nTodas nuestras invitaciones son completamente personalizadas \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nBasado en plantilla, una sola invitaci\u00f3n para todos, sin fotos, sencillo y bonito.\n\ud83d\udc49 (Ejemplo ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 $105\nDise\u00f1o con nombre y n\u00famero de pases personalizados + 4 fotos + m\u00fasica y plataforma de env\u00edos.\n\ud83d\udc49 (Ejemplo DELUXE) https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/\n\n*\u00c9LITE* \u2014 $130 \ud83d\udc51\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + \u00edconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\ud83d\udc49 (Ejemplo \u00c9LITE) https://invitartes.com/invitacion-graduacion-carlos-auquilla/'
-                    : '\ud83c\udf81 *Nuestros Paquetes*\nTodas nuestras invitaciones son completamente personalizadas \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nBasado en plantilla, una sola invitaci\u00f3n para todos, sin fotos, sencillo y bonito.\n\ud83d\udc49 (Ejemplo ESSENTIAL) https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/\n\n*DELUXE* \u2014 $105\nDise\u00f1o con nombre y n\u00famero de pases personalizados + 4 fotos + m\u00fasica y plataforma de env\u00edos.\n\ud83d\udc49 (Ejemplo DELUXE) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*\u00c9LITE* \u2014 $130 \ud83d\udc51\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + \u00edconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\ud83d\udc49 (Ejemplo \u00c9LITE) https://invitartes.com/invitacion-graduacion-carlos-auquilla/')
-                : (clienteContador % 2 === 0
-                    ? '\ud83c\udf81 *Our Packages*\nAll our invitations are completely personalized \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nTemplate-based.\n\ud83d\udc49 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 $105\nCustom name + 4 photos + music.\n\ud83d\udc49 (Example DELUXE) https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/\n\n*ELITE* \u2014 $130 \ud83d\udc51\nEverything in Deluxe + unlimited invitations + up to 20 photos.\n\ud83d\udc49 (Elite Example) https://invitartes.com/invitacion-graduacion-carlos-auquilla/'
-                    : '\ud83c\udf81 *Our Packages*\nAll our invitations are completely personalized \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nTemplate-based.\n\ud83d\udc49 (Example ESSENTIAL) https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/\n\n*DELUXE* \u2014 $105\nCustom name + 4 photos + music.\n\ud83d\udc49 (Example DELUXE) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*ELITE* \u2014 $130 \ud83d\udc51\nEverything in Deluxe + unlimited invitations + up to 20 photos.\n\ud83d\udc49 (Elite Example) https://invitartes.com/invitacion-graduacion-carlos-auquilla/');
+                ? '🎁 *Nuestros Paquetes*
+Todas nuestras invitaciones son completamente personalizadas 🎨
+
+*ESSENTIAL* — $85
+Basado en plantilla, una sola invitación para todos, sin fotos, sencillo y bonito.
+👉 (Ejemplo ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/
+
+*DELUXE* — $105
+Diseño con nombre y número de pases personalizados + 4 fotos + música y plataforma de envíos.
+👉 (Ejemplo DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/
+
+*ÉLITE* — $130 👑
+Todo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + íconos animados, animaciones premium, fecha máxima de confirmación y más.
+👉 (Ejemplo ÉLITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/'
+                : '🎁 *Our Packages*
+All our invitations are completely personalized 🎨
+
+*ESSENTIAL* — $85
+Template-based.
+👉 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/
+
+*DELUXE* — $105
+Custom name + 4 photos + music.
+👉 (Example DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/
+
+*ELITE* — $130 👑
+Everything in Deluxe + unlimited invitations + up to 20 photos + premium animations.
+👉 (Example ELITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/';
         }
         await sendImage(userId, imagenAbono, paquetesText);
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
