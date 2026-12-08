@@ -896,6 +896,8 @@ async function startBot() {
         browser: ['Invitartes Bot', 'Chrome', '1.0.0'],
         generateHighQualityLinkPreview: false,
         getMessage: async () => ({ conversation: '' }),
+        retryRequestDelayMs: 0,
+        maxMsgRetryCount: 0,
     });
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('connection.update', async (update) => {
