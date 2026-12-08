@@ -195,7 +195,7 @@ async function enviarBienvenida(userId) {
             '1\ufe0f\u20e3 Quiero invitaciones para mis XV a\u00f1os \ud83d\udc51\n' +
             '2\ufe0f\u20e3 Quiero invitaciones para Boda \ud83d\udc8d\n' +
             '3\ufe0f\u20e3 Quiero invitaciones para otro evento \u2728\n' +
-            '4\ufe0f\u20e3 \ud83d\udd0d Descubra el error invisible de su evento (QUIZ) + gu\u00eda gratis \ud83c\udf81\n\n' +
+            '4\ufe0f\u20e3 Quiero una invitaci\u00f3n navide\u00f1a \ud83c\udf84\n\n' +
             '\u270d\ufe0f Escriba solo el n\u00famero para continuar.'
         );
     } catch (err) { console.error('\u274c Error bienvenida:', err.message); }
@@ -211,7 +211,7 @@ async function enviarBienvenidaIngles(userId) {
             '1\ufe0f\u20e3 I need invitations for a Wedding \ud83d\udc8d\n' +
             '2\ufe0f\u20e3 I need invitations for a Sweet 15 \ud83d\udc51\n' +
             '3\ufe0f\u20e3 I need invitations for another event \u2728\n' +
-            '4\ufe0f\u20e3 I want the free guide \ud83d\udcd6\n\n' +
+            '4\ufe0f\u20e3 I want a Christmas invitation \ud83c\udf84\n\n' +
             '\u270d\ufe0f Type only the number to continue.'
         );
     } catch (err) { console.error('\u274c Error bienvenida ingl\u00e9s:', err.message); }
@@ -226,7 +226,7 @@ async function enviarMenuRepetido(userId) {
             '1\ufe0f\u20e3 Quiero invitaciones para mis XV a\u00f1os \ud83d\udc51\n' +
             '2\ufe0f\u20e3 Quiero invitaciones para Boda \ud83d\udc8d\n' +
             '3\ufe0f\u20e3 Quiero invitaciones para otro evento \u2728\n' +
-            '4\ufe0f\u20e3 \ud83d\udd0d Descubra el error invisible de su evento (QUIZ) + gu\u00eda gratis \ud83c\udf81\n\n' +
+            '4\ufe0f\u20e3 Quiero una invitaci\u00f3n navide\u00f1a \ud83c\udf84\n\n' +
             '\u270d\ufe0f Escriba solo el n\u00famero para continuar.'
         );
     } catch (err) { console.error('\u274c Error men\u00fa repetido:', err.message); }
@@ -333,30 +333,22 @@ async function manejarOpcionMenuB(userId, opcionNum, esEspanol, phone) {
             : '\ud83d\udc8d *Difference between DELUXE and ELITE*\n\nVisually both look similar \u2014 the main difference is the *platform* and *features*.\n\n*DELUXE \u2014 $105*\n\u2705 Personalized invitations + 4 photos + music\n\u2705 Each additional order costs *$10*.\n\n*ELITE \u2014 $130 \ud83d\udc51*\n\u2705 Everything in Deluxe, plus:\n\u267e\ufe0f *Unlimited invitations*, real-time counters, attendance registration, global WhatsApp reconfiguration, table numbers, confirmation deadline, guest inbox, live photo gallery.\n\n*Best investment if you want full control.* \ud83d\udc51');
     }
     if (idOriginal === '4') {
-        await sendText(userId, esEspanol ? '\ud83c\udfa7 Le explicamos brevemente c\u00f3mo funciona nuestra plataforma:' : '\ud83c\udfa7 Here is a brief explanation of how our platform works:');
-        await sleep(800);
-        await sendAudio(userId, FIREBASE_URLS.audio);
-        await sleep(2000);
         await sendText(userId, esEspanol
-            ? '\ud83d\udd17 Aqu\u00ed puede ver todas las caracter\u00edsticas detalladas:\n\n\ud83d\udc49 https://invitartes.com/caracteristicas/'
-            : '\ud83d\udd17 Here you can see all the detailed features:\n\n\ud83d\udc49 https://invitartes.com/caracteristicas/');
-        await sleep(2000);
-        const imagenAbono = (estado.tipoEvento === 'xv') ? FIREBASE_URLS.imagenAbono15 : FIREBASE_URLS.imagenAbonoBoda;
-        let p2;
-        if (estado.tipoEvento === 'xv') {
-            p2 = esEspanol
-                ? '\ud83c\udf81 *Nuestros Paquetes*\n\n*ESSENTIAL* \u2014 $85\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/\n\n*DELUXE* \u2014 $105\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-johanna/\n\n*\u00c9LITE* \u2014 $130 \ud83d\udc51\n\ud83d\udc49 https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/'
-                : '\ud83c\udf81 *Our Packages*\n\n*ESSENTIAL* \u2014 $85\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/\n\n*DELUXE* \u2014 $105\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-johanna/\n\n*ELITE* \u2014 $130 \ud83d\udc51\n\ud83d\udc49 https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/';
-        } else if (estado.tipoEvento === 'boda') {
-            p2 = esEspanol
-                ? '🎁 *Nuestros Paquetes*\nTodas nuestras invitaciones son completamente personalizadas 🎨\n\n*ESSENTIAL* — $85\nBasado en plantilla, una sola invitación para todos, sin fotos, sencillo y bonito.\n👉 (Ejemplo ESSENTIAL) https://invitartes.com/invitacion-a-la-boda-de-javier-ivette/\n\n*DELUXE* — $105\nDiseño con nombre y número de pases personalizados + 4 fotos + música y plataforma de envíos.\n👉 (Ejemplo DELUXE) https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/\n\n*ÉLITE* — $130 👑\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + íconos animados, animaciones premium, fecha máxima de confirmación y más.\n👉 (Ejemplo ÉLITE) https://invitarts.com/boda-liz-jose-una-celebracion-unica-muestra/'
-                : '🎁 *Our Packages*\nAll our invitations are completely personalized 🎨\n\n*ESSENTIAL* — $85\nTemplate-based, one invitation for all.\n👉 (Example ESSENTIAL) https://invitartes.com/invitacion-a-la-boda-de-javier-ivette/\n\n*DELUXE* — $105\nCustom name + 4 photos + music.\n👉 (Example DELUXE) https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/\n\n*ELITE* — $130 👑\nEverything in Deluxe + unlimited invitations + up to 20 photos + premium animations.\n👉 (Example ELITE) https://invitarts.com/boda-liz-jose-una-celebracion-unica-muestra/';
-        } else {
-            p2 = esEspanol
-                ? '🎁 *Nuestros Paquetes*\nTodas nuestras invitaciones son completamente personalizadas 🎨\n\n*ESSENTIAL* — $85\nBasado en plantilla, una sola invitación para todos, sin fotos, sencillo y bonito.\n👉 (Ejemplo ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* — $105\nDiseño con nombre y número de pases personalizados + 4 fotos + música y plataforma de envíos.\n👉 (Ejemplo DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*ÉLITE* — $130 👑\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + íconos animados, animaciones premium, fecha máxima de confirmación y más.\n👉 (Ejemplo ÉLITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/'
-                : '🎁 *Our Packages*\nAll our invitations are completely personalized 🎨\n\n*ESSENTIAL* — $85\nTemplate-based, one invitation for all.\n👉 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* — $105\nCustom name + 4 photos + music.\n👉 (Example DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*ELITE* — $130 👑\nEverything in Deluxe + unlimited invitations + up to 20 photos + premium animations.\n👉 (Example ELITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/';
-        }
-        await sendImage(userId, imagenAbono, p2);
+            ? '\ud83c\udf84 \u00a1Qu\u00e9 buena elecci\u00f3n! Tenemos un paquete especial de invitaciones navide\u00f1as. \u2744\ufe0f'
+            : '\ud83c\udf84 Great choice! We have a special Christmas invitation package. \u2744\ufe0f');
+        await sleep(1000);
+        const paquetesNavidad = esEspanol
+            ? '\ud83c\udf81 *Paquetes Navide\u00f1os* \ud83c\udf84\u2744\ufe0f\n\n*ESSENTIAL* \u2014 ~~$85~~ *$56*\nBasado en plantilla, una sola invitaci\u00f3n para todos, sin fotos, sencillo y bonito.\n\ud83d\udc49 (Ejemplo ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 ~~$105~~ *$69*\nDise\u00f1o con nombre y n\u00famero de pases personalizados + 4 fotos + m\u00fasica y plataforma de env\u00edos.\n\ud83d\udc49 (Ejemplo DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*\u00c9LITE* \u2014 ~~$130~~ *$85* \ud83d\udc51\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + \u00edconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\ud83d\udc49 (Ejemplo \u00c9LITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/'
+            : '\ud83c\udf81 *Christmas Packages* \ud83c\udf84\u2744\ufe0f\n\n*ESSENTIAL* \u2014 ~~$85~~ *$56*\nTemplate-based.\n\ud83d\udc49 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 ~~$105~~ *$69*\nCustom name + 4 photos + music.\n\ud83d\udc49 (Example DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*ELITE* \u2014 ~~$130~~ *$85* \ud83d\udc51\nEverything in Deluxe + unlimited invitations + up to 20 photos.\n\ud83d\udc49 (Example ELITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/';
+        await sendText(userId, paquetesNavidad);
+        await sleep(1500);
+        await sendText(userId, esEspanol
+            ? '\ud83d\udcac \u00bfLe interesa alguno? Escr\u00edbanos y un asesor le ayudar\u00e1 con todos los detalles. \ud83c\udf85'
+            : '\ud83d\udcac Interested in one? Write to us and an advisor will help you with all the details. \ud83c\udf85');
+        const estadoNav = userStates.get(userId);
+        if (estadoNav) { estadoNav.conversacionLibre = true; estadoNav.paso = 'libre'; }
+        processingUsers.delete(userId);
+        return;
     }
     await sleep(2000);
     if (userStates.get(userId)?.duenoAtendio) return;
@@ -906,6 +898,7 @@ async function startBot() {
         printQRInTerminal: true,
         browser: ['Invitartes Bot', 'Chrome', '1.0.0'],
         generateHighQualityLinkPreview: false,
+        getMessage: async () => ({ conversation: '' }),
     });
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('connection.update', async (update) => {
