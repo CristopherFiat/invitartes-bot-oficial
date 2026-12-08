@@ -861,13 +861,22 @@ async function enviarSecuencia(userId, esEspanol, tipoEvento, phone) {
                 ? '\ud83c\udf38 *Ejemplo 2 \u2014 XV A\u00f1os* \ud83c\udf38\u2728\n\nRafaela te invita a descubrir c\u00f3mo contin\u00faa su historia. \ud83d\udc51\ud83d\udc95\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/'
                 : '\ud83c\udf38 *Example 2 \u2014 Sweet 15* \ud83c\udf38\u2728\n\nRafaela invites you to discover how her story continues. \ud83d\udc51\ud83d\udc95\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/');
         } else {
-            await sendImage(userId, FIREBASE_SHOWERBABY, esEspanol
-                ? '\ud83c\udf89 *Ejemplo 1* \u2728\n\nUna revelaci\u00f3n de g\u00e9nero que enamor\u00f3 a todos los invitados. \ud83d\udc76\ud83d\udc9b\n\ud83d\udc49 https://invitarts.com/revelacion-de-genero-una-celebracion-unica/'
-                : '\ud83c\udf89 *Example 1* \u2728\n\nA gender reveal that everyone loved. \ud83d\udc76\ud83d\udc9b\n\ud83d\udc49 https://invitarts.com/revelacion-de-genero-una-celebracion-unica/');
-            await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
-            await sendImage(userId, FIREBASE_BAUTIZO, esEspanol
-                ? '\ud83d\udc4b *Ejemplo 2* \u2728\n\nSamara recibi\u00f3 su bautizo con una invitaci\u00f3n que sus pap\u00e1s guardan con cari\u00f1o. \ud83d\ude4f\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/'
-                : '\ud83d\udc4b *Example 2* \u2728\n\nSamara celebrated her baptism with an invitation her parents treasure. \ud83d\ude4f\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/');
+            const estadoEj = userStates.get(userId);
+            if (estadoEj && estadoEj.esNavidad) {
+                await sendImage(userId,
+                    'https://firebasestorage.googleapis.com/v0/b/invitartes-bot.firebasestorage.app/o/Sobre-Navideno-en-Relieve-con-Sello-Dorado.webp?alt=media&token=937466c7-5123-4ed5-925d-c2b9abf0871d',
+                    esEspanol
+                        ? '\ud83c\udf84\u2728 \u00a1Tenemos algo especial para ti!\n\nQueremos que seas parte de nuestra Cena de Navidad en familia \ud83e\udd0d\n\nAbre tu invitaci\u00f3n aqu\u00ed y conf\u00edrmanos tu asistencia dentro \ud83d\udc47\nhttps://invitarts.com/cena-de-navidad-2026-yanbal-2/\n\n\u00a1Te esperamos! \ud83c\udf81'
+                        : '\ud83c\udf84\u2728 We have something special for you!\n\nOpen your invitation here and confirm your attendance \ud83d\udc47\nhttps://invitarts.com/cena-de-navidad-2026-yanbal-2/\n\n\ud83c\udf81');
+            } else {
+                await sendImage(userId, FIREBASE_SHOWERBABY, esEspanol
+                    ? '\ud83c\udf89 *Ejemplo 1* \u2728\n\nUna revelaci\u00f3n de g\u00e9nero que enamor\u00f3 a todos los invitados. \ud83d\udc76\ud83d\udc9b\n\ud83d\udc49 https://invitarts.com/revelacion-de-genero-una-celebracion-unica/'
+                    : '\ud83c\udf89 *Example 1* \u2728\n\nA gender reveal that everyone loved. \ud83d\udc76\ud83d\udc9b\n\ud83d\udc49 https://invitarts.com/revelacion-de-genero-una-celebracion-unica/');
+                await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
+                await sendImage(userId, FIREBASE_BAUTIZO, esEspanol
+                    ? '\ud83d\udc4b *Ejemplo 2* \u2728\n\nSamara recibi\u00f3 su bautizo con una invitaci\u00f3n que sus pap\u00e1s guardan con cari\u00f1o. \ud83d\ude4f\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/'
+                    : '\ud83d\udc4b *Example 2* \u2728\n\nSamara celebrated her baptism with an invitation her parents treasure. \ud83d\ude4f\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/');
+            }
         }
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
         await sendImage(userId, FIREBASE_URLS.imagenCatalogo, esEspanol
