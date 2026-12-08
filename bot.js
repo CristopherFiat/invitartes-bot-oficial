@@ -332,24 +332,6 @@ async function manejarOpcionMenuB(userId, opcionNum, esEspanol, phone) {
             ? '\ud83d\udc8d *Diferencia entre DELUXE y \u00c9LITE*\n\nVisualmente ambos paquetes se parecen mucho \u2014 la diferencia principal est\u00e1 en la *plataforma* y las *funcionalidades*.\n\n*DELUXE \u2014 $105*\n\u2705 Invitaciones personalizadas con nombre y n\u00famero de pases\n\u2705 Hasta 4 fotos + m\u00fasica\n\u2705 Las invitaciones se generan *por pedido* \u2014 si al inicio solicita 80, se activan las 80. Cada pedido adicional tiene un costo de *$10*.\n\n*\u00c9LITE \u2014 $130 \ud83d\udc51*\n\u2705 Todo lo del Deluxe, m\u00e1s:\n\u267e\ufe0f *Invitaciones ilimitadas*\n\ud83d\udcca Contadores en tiempo real\n\u2705 Registro de asistentes el d\u00eda del evento\n\ud83d\udcac Reconfigura el mensaje de WhatsApp globalmente\n\ud83e\ude91 Establece n\u00famero de mesa\n\ud83d\udcc5 Fecha m\u00e1xima de confirmaci\u00f3n\n\ud83d\udce5 Bandeja de entrada con mensajes de invitados\n\ud83d\udcf8 Galer\u00eda en vivo con fotos de invitados\n\n*En resumen:* si va a invitar a muchas personas y quiere control total, el *\u00c9LITE* es la mejor inversi\u00f3n. \ud83d\udc51'
             : '\ud83d\udc8d *Difference between DELUXE and ELITE*\n\nVisually both look similar \u2014 the main difference is the *platform* and *features*.\n\n*DELUXE \u2014 $105*\n\u2705 Personalized invitations + 4 photos + music\n\u2705 Each additional order costs *$10*.\n\n*ELITE \u2014 $130 \ud83d\udc51*\n\u2705 Everything in Deluxe, plus:\n\u267e\ufe0f *Unlimited invitations*, real-time counters, attendance registration, global WhatsApp reconfiguration, table numbers, confirmation deadline, guest inbox, live photo gallery.\n\n*Best investment if you want full control.* \ud83d\udc51');
     }
-    if (idOriginal === '4') {
-        await sendText(userId, esEspanol
-            ? '\ud83c\udf84 \u00a1Qu\u00e9 buena elecci\u00f3n! Tenemos un paquete especial de invitaciones navide\u00f1as. \u2744\ufe0f'
-            : '\ud83c\udf84 Great choice! We have a special Christmas invitation package. \u2744\ufe0f');
-        await sleep(1000);
-        const paquetesNavidad = esEspanol
-            ? '\ud83c\udf81 *Paquetes Navide\u00f1os* \ud83c\udf84\u2744\ufe0f\n\n*ESSENTIAL* \u2014 ~~$85~~ *$56*\nBasado en plantilla, una sola invitaci\u00f3n para todos, sin fotos, sencillo y bonito.\n\ud83d\udc49 (Ejemplo ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 ~~$105~~ *$69*\nDise\u00f1o con nombre y n\u00famero de pases personalizados + 4 fotos + m\u00fasica y plataforma de env\u00edos.\n\ud83d\udc49 (Ejemplo DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*\u00c9LITE* \u2014 ~~$130~~ *$85* \ud83d\udc51\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + \u00edconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\ud83d\udc49 (Ejemplo \u00c9LITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/'
-            : '\ud83c\udf81 *Christmas Packages* \ud83c\udf84\u2744\ufe0f\n\n*ESSENTIAL* \u2014 ~~$85~~ *$56*\nTemplate-based.\n\ud83d\udc49 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 ~~$105~~ *$69*\nCustom name + 4 photos + music.\n\ud83d\udc49 (Example DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*ELITE* \u2014 ~~$130~~ *$85* \ud83d\udc51\nEverything in Deluxe + unlimited invitations + up to 20 photos.\n\ud83d\udc49 (Example ELITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/';
-        await sendText(userId, paquetesNavidad);
-        await sleep(1500);
-        await sendText(userId, esEspanol
-            ? '\ud83d\udcac \u00bfLe interesa alguno? Escr\u00edbanos y un asesor le ayudar\u00e1 con todos los detalles. \ud83c\udf85'
-            : '\ud83d\udcac Interested in one? Write to us and an advisor will help you with all the details. \ud83c\udf85');
-        const estadoNav = userStates.get(userId);
-        if (estadoNav) { estadoNav.conversacionLibre = true; estadoNav.paso = 'libre'; }
-        processingUsers.delete(userId);
-        return;
-    }
     await sleep(2000);
     if (userStates.get(userId)?.duenoAtendio) return;
     const nuevoMenu = getMenuPostPaquetes(estado.opcionesUsadas, esEspanol);
@@ -787,8 +769,14 @@ async function enviarFlujoPaquetes(userId, esEspanol, tipoEvento, phone) {
         }
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
         const imagenAbono = (tipoEvento === 'xv') ? FIREBASE_URLS.imagenAbono15 : FIREBASE_URLS.imagenAbonoBoda;
+        const estadoNav = userStates.get(userId);
+        const esNavidad = estadoNav && estadoNav.esNavidad;
         let paquetesText;
-        if (tipoEvento === 'xv') {
+        if (esNavidad) {
+            paquetesText = esEspanol
+                ? '\ud83c\udf84 *Paquetes Navide\u00f1os* \u2744\ufe0f\nTodas nuestras invitaciones son completamente personalizadas \ud83c\udfa8\n\n*ESSENTIAL* \u2014 ~~$85~~ *$56*\nBasado en plantilla, una sola invitaci\u00f3n para todos, sin fotos, sencillo y bonito.\n\ud83d\udc49 (Ejemplo ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 ~~$105~~ *$69*\nDise\u00f1o con nombre y n\u00famero de pases personalizados + 4 fotos + m\u00fasica y plataforma de env\u00edos.\n\ud83d\udc49 (Ejemplo DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*\u00c9LITE* \u2014 ~~$130~~ *$85* \ud83d\udc51\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + \u00edconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\ud83d\udc49 (Ejemplo \u00c9LITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/'
+                : '\ud83c\udf84 *Christmas Packages* \u2744\ufe0f\nAll our invitations are completely personalized \ud83c\udfa8\n\n*ESSENTIAL* \u2014 ~~$85~~ *$56*\nTemplate-based.\n\ud83d\udc49 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 ~~$105~~ *$69*\nCustom name + 4 photos + music.\n\ud83d\udc49 (Example DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*ELITE* \u2014 ~~$130~~ *$85* \ud83d\udc51\nEverything in Deluxe + unlimited invitations + up to 20 photos.\n\ud83d\udc49 (Example ELITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/';
+        } else if (tipoEvento === 'xv') {
             paquetesText = esEspanol
                 ? '\ud83c\udf81 *Nuestros Paquetes*\nTodas nuestras invitaciones son completamente personalizadas \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nBasado en plantilla, una sola invitaci\u00f3n para todos, sin fotos, sencillo y bonito.\n\ud83d\udc49 (Ejemplo ESSENTIAL) https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/\n\n*DELUXE* \u2014 $105\nDise\u00f1o con nombre y n\u00famero de pases personalizados + 4 fotos + m\u00fasica y plataforma de env\u00edos.\n\ud83d\udc49 (Ejemplo DELUXE) https://invitartes.com/erase-una-vez-mis-xv-anos-johanna/\n\n*\u00c9LITE* \u2014 $130 \ud83d\udc51\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + \u00edconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\ud83d\udc49 (Ejemplo \u00c9LITE) https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/'
                 : '\ud83c\udf81 *Our Packages*\nAll our invitations are completely personalized \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nTemplate-based.\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/\n\n*DELUXE* \u2014 $105\nCustom design + 4 photos + music.\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-johanna/\n\n*ELITE* \u2014 $130 \ud83d\udc51\nEverything in Deluxe + *unlimited invitations* + up to 20 photos + premium animations.\n\ud83d\udc49 https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/';
@@ -1046,8 +1034,9 @@ async function startBot() {
                         if (t === 'xv') enviarSecuenciaXV(userId, phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
                         else enviarSecuencia(userId, false, t, phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
                     } else if (msgNorm === '4') {
-                        processingUsers.set(userId, Date.now()); estado.paso = 'quiz_evento';
-                        iniciarQuiz(userId).catch(console.error); processingUsers.delete(userId);
+                        processingUsers.set(userId, Date.now());
+                        estado.paso = 'en_secuencia'; estado.esNavidad = true;
+                        enviarSecuencia(userId, false, 'otro', phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
                     } else {
                         processingUsers.set(userId, Date.now());
                         enviarBienvenidaIngles(userId).catch(err => { console.error(err.message); processingUsers.delete(userId); });
@@ -1112,8 +1101,9 @@ async function startBot() {
                         if (t === 'xv') enviarSecuenciaXV(userId, phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
                         else enviarSecuencia(userId, true, t, phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
                     } else if (msgNorm === '4') {
-                        processingUsers.set(userId, Date.now()); estado.paso = 'quiz_evento';
-                        iniciarQuiz(userId).catch(console.error); processingUsers.delete(userId);
+                        processingUsers.set(userId, Date.now());
+                        estado.esEspanol = true; estado.paso = 'en_secuencia'; estado.esNavidad = true;
+                        enviarSecuencia(userId, true, 'otro', phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
                     } else {
                         estado.intentoMenu = (estado.intentoMenu || 0) + 1;
                         processingUsers.set(userId, Date.now());
