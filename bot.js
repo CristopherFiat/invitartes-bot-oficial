@@ -1145,3 +1145,13 @@ app.listen(PORT, '0.0.0.0', () => {
     startBot();
 });
 process.on('SIGTERM', () => process.exit(0));
+
+// Evitar que errores no capturados maten el proceso
+process.on('unhandledRejection', (reason) => {
+    const msg = reason?.message || String(reason);
+    console.log('⚠️ unhandledRejection (ignorado):', msg.slice(0, 120));
+});
+process.on('uncaughtException', (err) => {
+    const msg = err?.message || String(err);
+    console.log('⚠️ uncaughtException (ignorado):', msg.slice(0, 120));
+});
