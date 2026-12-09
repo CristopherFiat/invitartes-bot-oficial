@@ -63,6 +63,7 @@ Paquetes (Ecuador, USD):
 - *ÉLITE* $${P.ecuador.elite} (el más recomendado): todo lo del Deluxe + invitaciones ilimitadas (el cliente mismo genera nuevas cuando quiera), hasta 20 fotos, íconos animados, animaciones premium, contadores en tiempo real (invitados, pases, asistentes, confirmaciones), fecha máxima de confirmación, registro de asistentes el día del evento, mensaje de WhatsApp configurable, número de mesa, bandeja de entrada con mensajes de cariño de los invitados, galería con fotos que suben los invitados, soporte prioritario hasta el día del evento.
 - *ÉLITE PLUS* $${P.ecuador.elitePlus}: todo lo del Élite + Página de Fotografías Premium con QR: un PDF con QR para las mesas; los invitados lo escanean y suben sus fotos a una galería exclusiva que se actualiza en tiempo real.
 - Galería con QR como adicional a otro paquete: +$${P.ecuador.galeriaQR}.
+- Promoción de remarketing: a quien no respondió en 7 días se le envió un mensaje automático que regala la Página de Fotografías Premium con QR (valorada en $50) si reserva antes de la fecha indicada en ese mensaje. Solo aplica si el contexto dice que ESTE cliente la recibió y la fecha no ha pasado: en ese caso respétela (la galería va gratis con su paquete). A los demás clientes la galería les cuesta +$${P.ecuador.galeriaQR}.
 México (MXN): Essential $${P.mexico.essential}, Deluxe $${P.mexico.deluxe}, Élite $${P.mexico.elite}, Élite Plus $${P.mexico.elitePlus}. Abono para apartar: $${P.mexico.abono} MXN.
 Navidad: ${P.navidad.descuento} de descuento SOLO en invitaciones navideñas (cenas de empresa, cenas familiares, fiestas navideñas) hasta el ${P.navidad.hasta} inclusive, con entrega en ${P.navidad.entrega}. Precios navideños: Essential $${P.navidad.essential}, Deluxe $${P.navidad.deluxe}, Élite $${P.navidad.elite}. El descuento no aplica a bodas, XV ni otros eventos aunque sean en diciembre. No hay precio navideño para Élite Plus ni para México: si lo piden, consulte a Cristopher.
 
@@ -176,6 +177,8 @@ function contextoChat(chat, ahora) {
     lineas.push(`Datos para pagar (cópielos tal cual):\n${chat.datosBancarios}`);
     lineas.push(navidadVigente(ahora) ? 'La promoción navideña está vigente hoy.' : 'La promoción navideña YA TERMINÓ: no la ofrezca.');
     lineas.push(chat.formEnviado ? 'Al cliente ya se le envió el enlace del formulario.' : 'Al cliente todavía NO se le ha enviado el enlace del formulario.');
+    if (chat.promo7d) lineas.push(`Este cliente recibió la promoción de 7 días (Página de Fotografías Premium con QR gratis) válida ${chat.promo7d.fechaLimite}; se la enviamos el ${fechaLegible(chat.promo7d.enviada)}.`);
+    else lineas.push('Este cliente NO recibió la promoción de la galería gratis: si la menciona, consulte a Cristopher.');
     if (chat.primeraVezIA) lineas.push('Es su primera respuesta en este chat: preséntese como el asistente de Invitartes.');
     if (!chat.esEspanol) lineas.push('El cliente eligió inglés: responda en inglés (puede tutear con cortesía, "you").');
     if (esNoche(ahora)) lineas.push('Es de noche (después de las 22:00): responda solo lo que el cliente preguntó, sin invitarlo a contratar ni a pagar y sin preguntas para cerrar la venta. La venta se retoma mañana.');

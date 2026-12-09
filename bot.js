@@ -808,6 +808,7 @@ async function procesarSeguimientos(userId, e, ahora) {
                     ? '¡Hola! 👋 Hace unos días nos escribiste por una invitación digital.\n¿Todavía la estás buscando? ✨\n\n🎁 Las próximas 15 reservas reciben *GRATIS* nuestra Página de Fotografías Premium con QR (valorada en $50) — *' + fechaLimite + '*\n\nPuedes empezar con solo *$10 de abono*.\n🛡️ Si no te encanta, te devolvemos tu dinero.\n\n¿Todavía necesitas la invitación? 😊'
                     : 'Hello! 👋 A few days ago you wrote to us about a digital invitation.\nAre you still looking for one? ✨\n\nStart with only *$10 deposit*.\n🛡️ If you don\'t love it, we\'ll refund your money.\n\nDo you still need the invitation? 😊');
                 e.seguimiento7dEnviado = true;
+                if (s.esEspanol) e.promo7d = { fechaLimite, enviada: Date.now() };
             } catch { console.log('⚠️ Error seg 7d'); }
         }
     }
@@ -1047,6 +1048,7 @@ async function ejecutarIA(userId, e) {
             historial, imagenes: cargarMediaPendiente(historial),
             pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
             formEnviado: !!e.formEnviado, primeraVezIA: !e.iaYaRespondio, esEspanol: e.esEspanol !== false,
+            promo7d: e.promo7d || null,
         });
         // Si el dueño escribió mientras la IA pensaba, la IA no envía nada.
         if (e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) return;

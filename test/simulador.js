@@ -216,6 +216,17 @@ function fijarHoraEC(h, min = 0) {
     const ctxNoche = ia.contextoChat({ pais: 'ecuador', datosBancarios: 'x', historial: [] }, a(22));
     assert(ctxNoche.includes('sin invitarlo a contratar'));
     ok('Horario: 8:00 a 24:00, y de 22:00 a 24:00 solo responde');
+    // Promo de 7 días: el seguimiento la registra y la IA la respeta
+    const PROMO = '593987000006';
+    await cliente(PROMO, 'Hola'); await cliente(PROMO, '2'); await esperar(200);
+    const sp = estado(PROMO).seg;
+    sp.t1 = sp.t2 = sp.t3 = null; sp.t7 = Date.now() - 1;
+    await T.tickProgramador(); await esperar();
+    assert(estado(PROMO).promo7d && de(PROMO).at(-1).includes('GRATIS'), 'se envió la promo de 7 días');
+    const ctxPromo = ia.contextoChat({ pais: 'ecuador', datosBancarios: 'x', historial: [], promo7d: estado(PROMO).promo7d }, Date.now());
+    assert(ctxPromo.includes('recibió la promoción de 7 días'));
+    assert(ia.contextoChat({ pais: 'ecuador', datosBancarios: 'x', historial: [] }, Date.now()).includes('NO recibió la promoción'));
+    ok('Promo de 7 días: quien la recibió tiene la galería gratis; los demás pagan +$20');
     // De madrugada la IA espera a las 8:00
     const MAD = '593987000005';
     await cliente(MAD, 'Hola'); await cliente(MAD, '2'); await esperar(200);
