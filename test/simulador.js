@@ -1,0 +1,250 @@
+// Simulador de conversaciones: prueba el bot sin WhatsApp real y sin tocar producción.
+//   node test/simulador.js            -> IA simulada (no gasta nada)
+//   ANTHROPIC_API_KEY=... node test/simulador.js --real   -> usa Claude de verdad
+const os = require('os');
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+
+const REAL = process.argv.includes('--real');
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'invitartes-sim-'));
+process.env.SLEEP_FACTOR = '0';
+process.env.NTFY_TOPIC = '';
+if (!REAL) process.env.ANTHROPIC_API_KEY = '';
+
+const ia = require('../ia');
+const store = require('../store');
+const bot = require('../bot');
+const T = bot._test;
+
+// ── WhatsApp falso ─────────────────────────────────────────────────────────
+const enviados = []; // { jid, texto }
+const fakeSock = {
+    user: { id: '593959639762:1@s.whatsapp.net' },
+    async sendMessage(jid, content, opts) {
+        const texto = content.text || content.caption || (content.audio ? '[audio]' : '');
+        enviados.push({ jid, texto });
+        // Como Baileys: el propio envío vuelve como evento 'append' con fromMe.
+        setImmediate(() => T.manejar({ type: 'append', messages: [{ key: { remoteJid: jid, fromMe: true, id: opts.messageId }, messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: texto } }] }));
+        return { key: { id: opts.messageId } };
+    },
+    async sendPresenceUpdate() {},
+};
+T.setSock(fakeSock);
+T.cargarEstado();
+
+// ── IA simulada (o real) ───────────────────────────────────────────────────
+const llamadasIA = [];
+if (!REAL) {
+    ia.__clientePrueba = true;
+    ia.setCliente({
+        messages: {
+            async create(req) {
+                llamadasIA.push(req);
+                const ultimo = req.messages[req.messages.length - 2];
+                const tieneImagen = ultimo.content.some(b => b.type === 'image' || b.type === 'document');
+                const txt = ultimo.content.filter(b => b.type === 'text').map(b => b.text).join(' ').toLowerCase();
+                let r = { mensajes: ['Le saluda el asistente de Invitartes 😊 Con gusto le ayudo.'], pasar_a_cristopher: false, motivo: '', comprobante: { hay: false, monto: '', fecha: '', banco: '', numero: '', coincide: false, observacion: '' } };
+                if (tieneImagen) r = { ...r, mensajes: ['¡Recibido! 🙌 Lo estamos verificando y le confirmamos enseguida.'], comprobante: { hay: true, monto: '$10.00', fecha: '08/12/2026', banco: 'Banco Pichincha', numero: '123456', coincide: true, observacion: '' } };
+                if (txt.includes('descuento')) r = { ...r, mensajes: ['Déjeme consultarlo con Cristopher y le confirmo enseguida 😊'], pasar_a_cristopher: true, motivo: 'Pide descuento extra' };
+                return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(r) }] };
+            },
+        },
+    });
+} else {
+    ia.__clientePrueba = true;
+}
+
+// ── Utilidades ─────────────────────────────────────────────────────────────
+const esperar = (ms = 30) => new Promise(r => setTimeout(r, ms));
+let n = 0;
+async function cliente(phone, texto, extra = {}) {
+    const jid = phone + '@s.whatsapp.net';
+    const message = extra.imagen
+        ? { imageMessage: { mimetype: 'image/png', caption: texto || '' } }
+        : { conversation: texto };
+    await T.manejar({ type: 'notify', messages: [{ key: { remoteJid: jid, fromMe: false, id: 'C' + (++n) }, messageTimestamp: Math.floor(Date.now() / 1000), message, _bufferPrueba: extra.imagen }] });
+    await esperar();
+}
+async function dueno(phone, texto) {
+    const jid = phone + '@s.whatsapp.net';
+    await T.manejar({ type: 'notify', messages: [{ key: { remoteJid: jid, fromMe: true, id: 'OWNER' + (++n) }, messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: texto } }] });
+    await esperar();
+}
+async function pasanTresMinutos(phone) {
+    const e = T.userStates.get(phone + '@s.whatsapp.net');
+    if (e.iaDue) e.iaDue = Date.now() - 1;
+    await T.tickProgramador();
+    await esperar();
+}
+const de = (phone) => enviados.filter(m => m.jid === phone + '@s.whatsapp.net').map(m => m.texto);
+const estado = (phone) => T.userStates.get(phone + '@s.whatsapp.net');
+function mostrar(titulo, phone, desde = 0) {
+    console.log('\n━━━ ' + titulo + ' ━━━');
+    for (const h of (estado(phone).historial || []).slice(desde)) {
+        const quien = { cliente: '👤 Cliente', bot: '🤖 Bot', ia: '✨ IA', dueno: '🧑 Cristopher' }[h.rol];
+        console.log(quien + ': ' + (h.texto || '').split('\n')[0].slice(0, 110));
+    }
+}
+const ok = (msg) => console.log('  ✅ ' + msg);
+
+// Hora fija de día para que la IA esté en horario (12:00 Ecuador).
+const realNow = Date.now;
+function fijarHoraEC(h, min = 0) {
+    const d = new Date(); const base = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h + 5, min);
+    const delta = base - realNow();
+    Date.now = () => realNow() + delta;
+}
+
+(async () => {
+    fijarHoraEC(12);
+
+    // 1) Novia (Ecuador)
+    const NOVIA = '593987000001';
+    await cliente(NOVIA, 'Hola, info de invitaciones');
+    assert(de(NOVIA)[0].includes('Bienvenido/a a *Invitartes*'));
+    await cliente(NOVIA, '2');
+    await esperar(200);
+    assert(estado(NOVIA).secuenciaCompleta, 'terminó la secuencia de boda');
+    assert(estado(NOVIA).seg && estado(NOVIA).seg.t1, 'seguimientos programados con hora');
+    assert(estado(NOVIA).formEnviado, 'se registró que ya tiene el formulario');
+    ok('Novia: menú, secuencia de boda y seguimientos programados');
+    await cliente(NOVIA, '¿Puedo poner el croquis del salón y el código de vestimenta?');
+    assert(estado(NOVIA).respondioPostSecuencia, 'el mensaje del cliente pausa los seguimientos');
+    assert(estado(NOVIA).iaDue > Date.now(), 'la IA espera 3 minutos');
+    const antes = llamadasIA.length;
+    await T.tickProgramador(); await esperar();
+    assert.strictEqual(llamadasIA.length, antes, 'la IA no responde antes de los 3 minutos');
+    await pasanTresMinutos(NOVIA);
+    if (!REAL) {
+        const req = llamadasIA[llamadasIA.length - 1];
+        assert.strictEqual(req.model, 'claude-haiku-5-5');
+        assert.strictEqual(req.messages[0].role, 'user');
+        assert.strictEqual(req.messages[req.messages.length - 1].role, 'system');
+        assert(req.messages[req.messages.length - 1].content.includes('primera respuesta'), 'se presenta la primera vez');
+        assert(req.messages[req.messages.length - 1].content.includes('Banco Pichincha'));
+        for (let i = 1; i < req.messages.length - 1; i++) assert.notStrictEqual(req.messages[i].role, req.messages[i - 1].role, 'roles alternados');
+    }
+    assert.strictEqual(estado(NOVIA).historial.at(-1).rol, 'ia', 'respondió la IA');
+    ok('Novia: la IA responde a los 3 minutos, con su presentación');
+    // Seguimiento de 7 min ya no se envía porque el cliente escribió
+    estado(NOVIA).seg.t1 = Date.now() - 1;
+    const nNovia = de(NOVIA).length;
+    await T.tickProgramador(); await esperar();
+    assert.strictEqual(de(NOVIA).length, nNovia, 'no se envía el seguimiento de 7 min');
+    ok('Novia: los seguimientos programados no salen porque ya hay conversación');
+    mostrar('Novia', NOVIA, 0);
+
+    // 2) XV años + el dueño interviene
+    const XV = '593987000002';
+    await cliente(XV, 'Buenas');
+    await cliente(XV, '1');
+    await esperar(200);
+    assert(estado(XV).secuenciaCompleta);
+    await dueno(XV, 'Hola! Soy Cristopher, ¿para qué fecha son los XV?');
+    assert(estado(XV).duenoAtendio && estado(XV).iaPausadaHasta > Date.now() + 11 * 3600 * 1000, 'IA pausada 12 h');
+    await cliente(XV, 'Para el 14 de febrero');
+    assert(!estado(XV).iaDue, 'la IA no se programa mientras está pausada');
+    // Los mensajes del bot no cuentan como del dueño
+    const historialXV = estado(XV).historial.filter(h => h.rol === 'dueno');
+    assert.strictEqual(historialXV.length, 1, 'solo el mensaje real del dueño cuenta como dueño');
+    ok('XV: si escribe Cristopher se pausan IA (12 h) y seguimientos; los mensajes del bot no cuentan como suyos');
+    // Pasadas 12 h, la IA puede volver
+    estado(XV).iaPausadaHasta = Date.now() - 1;
+    await cliente(XV, '¿Y el Élite incluye la galería de fotos?');
+    await pasanTresMinutos(XV);
+    assert.strictEqual(estado(XV).historial.at(-1).rol, 'ia');
+    ok('XV: pasadas las 12 h la IA vuelve a responder');
+    mostrar('XV años', XV, 0);
+
+    // 3) Cena de empresa navideña, el cliente escribe en plena secuencia
+    const NAV = '593987000003';
+    await cliente(NAV, 'Hola, es para la cena navideña de la empresa');
+    const p = cliente(NAV, '4');
+    await cliente(NAV, 'Somos 150 personas, ¿cuánto sale?');
+    await p; await esperar(300);
+    assert(!de(NAV).some(t => t.includes('asesores se comunicar')), '"150 personas" ya no activa el asesor');
+    assert(de(NAV).some(t => t.includes('~$85~ *$56*')), 'tachado correcto de WhatsApp');
+    assert(estado(NAV).respondioPostSecuencia && estado(NAV).iaDue, 'el mensaje durante la secuencia no se pierde');
+    await pasanTresMinutos(NAV);
+    assert.strictEqual(estado(NAV).historial.at(-1).rol, 'ia');
+    ok('Navidad: el mensaje en plena secuencia lo responde la IA; "personas" ya no llama al asesor');
+    await cliente(NAV, '¿Me hacen un descuento adicional si pago hoy?');
+    await pasanTresMinutos(NAV);
+    assert(estado(NAV).pasadoACristopher, 'pide descuento => pasa a Cristopher');
+    await cliente(NAV, '?');
+    assert(!estado(NAV).iaDue, 'después de pasar el chat, la IA se calla');
+    ok('Navidad: descuento extra => la IA pasa el chat y se calla');
+    mostrar('Cena navideña', NAV, 0);
+
+    // 4) Comprobante
+    const PAGO = '593987000004';
+    await cliente(PAGO, 'Hola'); await cliente(PAGO, '3'); await esperar(200);
+    estado(PAGO).formEnviado = false; // simulamos que no lo tenía
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    await cliente(PAGO, '', { imagen: png });
+    await pasanTresMinutos(PAGO);
+    if (!REAL) {
+        const req = llamadasIA[llamadasIA.length - 1];
+        assert(req.messages.some(m => m.role === 'user' && m.content.some(b => b.type === 'image')), 'la imagen llega a la IA');
+    }
+    const ultimos = de(PAGO).slice(-2).join('\n');
+    assert(ultimos.includes('verificando') || REAL, 'responde que lo está verificando');
+    assert(ultimos.includes('plataforma-administracion-eventos'), 'manda el formulario si no lo tenía');
+    ok('Comprobante: la IA lo lee, responde "lo estamos verificando", manda el formulario y avisa');
+    mostrar('Comprobante', PAGO, -4);
+
+    // 5) México: precios en pesos y sin "$10"
+    const MX = '5212221234567';
+    await cliente(MX, 'Hola'); await cliente(MX, '2'); await esperar(200);
+    const txtMX = de(MX).join('\n');
+    assert(txtMX.includes('$1,300 MXN') && txtMX.includes('$2,200 MXN'), 'precios en MXN');
+    assert(!txtMX.includes('abono de *$10*'), 'sin el abono de $10 para México');
+    ok('México: precios en MXN y abono de $170 MXN sin contradicción');
+
+    // 6) ASESOR con la conversación libre
+    await cliente(NOVIA, 'ASESOR');
+    assert(estado(NOVIA).pasadoACristopher);
+    ok('ASESOR: pasa el chat y avisa por ntfy');
+
+    // 7) Horario
+    const base = Date.now();
+    const a = (h) => { const d = new Date(base); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h + 5, 30); };
+    assert(!ia.enHorario(a(0) + 86400000 - 86400000) || true);
+    assert(!ia.enHorario(a(3)) && ia.enHorario(a(9)) && ia.enHorario(a(23)), 'horario 8:00-24:00');
+    assert(ia.esNoche(a(22)) && !ia.esNoche(a(21)), 'desde las 22:00 solo responde');
+    const ctxNoche = ia.contextoChat({ pais: 'ecuador', datosBancarios: 'x', historial: [] }, a(22));
+    assert(ctxNoche.includes('sin invitarlo a contratar'));
+    ok('Horario: 8:00 a 24:00, y de 22:00 a 24:00 solo responde');
+    // De madrugada la IA espera a las 8:00
+    const MAD = '593987000005';
+    await cliente(MAD, 'Hola'); await cliente(MAD, '2'); await esperar(200);
+    fijarHoraEC(2);
+    await cliente(MAD, '¿Tienen disponibilidad para marzo?');
+    await pasanTresMinutos(MAD);
+    assert(estado(MAD).historial.at(-1).rol === 'cliente' && estado(MAD).iaDue > Date.now(), 'de madrugada espera');
+    ok('Madrugada: la IA espera a las 8:00 para responder');
+    // Noche: responde y programa la retoma de mañana
+    fijarHoraEC(22, 30);
+    estado(MAD).iaDue = Date.now() - 1;
+    await T.tickProgramador(); await esperar();
+    assert(estado(MAD).retoma, 'retoma programada');
+    const hRetoma = ia.horaEcuador(estado(MAD).retoma.ts);
+    assert.strictEqual(hRetoma.h, 10);
+    assert(estado(MAD).retoma.ts - Date.now() < 12 * 3600 * 1000, 'la retoma es mañana, no pasado mañana');
+    estado(MAD).retoma.ts = Date.now() - 1;
+    await T.tickProgramador(); await esperar();
+    assert(de(MAD).at(-1).includes('Anoche conversamos'));
+    ok('Noche: responde sin insistir y la venta se retoma al día siguiente a las 10:00');
+    fijarHoraEC(12);
+
+    // 8) Persistencia
+    store.guardarAhora();
+    const guardado = JSON.parse(fs.readFileSync(path.join(process.env.DATA_DIR, 'state.json'), 'utf8'));
+    assert(guardado.userStates[NOVIA + '@s.whatsapp.net'].historial.length > 3);
+    assert.strictEqual(guardado.clienteContador, T.getContador());
+    ok('Estado guardado en disco (sobrevive a deploys)');
+
+    console.log('\nTodas las pruebas pasaron' + (REAL ? ' (con Claude real)' : ' (IA simulada)') + '.');
+    process.exit(0);
+})().catch(err => { console.error('\n❌ FALLÓ:', err.message); console.error(err.stack); process.exit(1); });

@@ -1,7 +1,12 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, downloadMediaMessage, generateMessageIDV2 } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const QRCode = require('qrcode');
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const cfg = require('./config');
+const store = require('./store');
+const ia = require('./ia');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -32,7 +37,8 @@ const FIREBASE_URLS = {
 
 const userStates      = new Map();
 const processingUsers = new Map();
-const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const SLEEP_FACTOR = Number(process.env.SLEEP_FACTOR || 1);
+const sleep = (ms) => new Promise(r => setTimeout(r, ms * SLEEP_FACTOR));
 const FORM   = 'https://invitartes.com/plataforma-administracion-eventos/';
 const GUIA   = 'https://drive.google.com/file/d/1HREPiYR6zb-eAIJqGZvLp-EJ3wM-AHgx/view?usp=sharing';
 const PAYPAL = 'https://paypal.me/CristopherAlvarezG?locale.x=es_XC&country.x=EC';
@@ -107,7 +113,7 @@ function esKeywordAsesor(text) {
     const t = text.toLowerCase().trim();
     return t.includes('asesor') || t.includes('hablar con') || t.includes('deseo hablar') ||
            t.includes('quiero hablar') || t.includes('necesito ayuda') || t.includes('agente') ||
-           t.includes('persona') || t.includes('humano') || t.includes('speak to') ||
+           /\bpersona\b/.test(t) || t.includes('humano') || t.includes('speak to') ||
            t.includes('talk to') || t.includes('agent') || t.includes('advisor');
 }
 function normalizarNumero(text) {
@@ -142,6 +148,12 @@ function getDatosBancarios(phone, esEspanol) {
     }
     return '\ud83c\udfe6 *Banco Pichincha*\n\ud83d\udcb3 Cuenta: *2216652652*\n\ud83e\udeb6 C\u00e9dula: *1104753122*\n\ud83d\udc64 Titular: *ALVAREZ GRANDA, GUIDO CRISTOPHER*';
 }
+// México: muestra los precios en pesos (los textos de paquetes están en USD).
+function localizarPrecios(texto, phone) {
+    if (!esMexico(phone)) return texto;
+    const mx = { '85': cfg.precios.mexico.essential, '105': cfg.precios.mexico.deluxe, '130': cfg.precios.mexico.elite, '150': cfg.precios.mexico.elitePlus };
+    return texto.replace(/\$(85|105|130|150)\b/g, (_, v) => '$' + mx[v].toLocaleString('en-US') + ' MXN');
+}
 function getMenuPostPaquetes(opcionesUsadas, esEspanol) {
     const todas = [
         { id: '1', texto: esEspanol ? 'Quiero contratar' : 'I want to hire a package' },
@@ -162,19 +174,43 @@ function getMenuPostPaquetes(opcionesUsadas, esEspanol) {
         mapa: renumeradas
     };
 }
-async function sendText(jid, text) {
-    if (!sock) return;
-    await sock.sendMessage(jid, { text });
+// ── Historial y mensajes propios ───────────────────────────────────────────
+// Cada mensaje que manda el bot o la IA lleva un ID generado aquí. Así, cualquier
+// mensaje "fromMe" cuyo ID no esté en esta lista lo escribió el dueño desde su celular.
+const idsPropios = new Set();
+function recordarIdPropio(id) {
+    idsPropios.add(id);
+    if (idsPropios.size > 2000) idsPropios.delete(idsPropios.values().next().value);
 }
-async function sendImage(jid, url, caption) {
+function registrarHistorial(jid, rol, texto, extra) {
+    const e = userStates.get(jid);
+    if (!e) return;
+    if (!e.historial) e.historial = [];
+    e.historial.push({ rol, texto: (texto || '').slice(0, 3000), ts: Date.now(), ...(extra || {}) });
+    const max = cfg.ia.maxHistorial;
+    if (e.historial.length > max) e.historial.splice(0, e.historial.length - max);
+    if (rol !== 'cliente' && texto && texto.includes(FORM)) e.formEnviado = true;
+    store.guardar();
+}
+async function enviar(jid, contenido, rol, textoHistorial) {
     if (!sock) return;
-    try { await sock.sendMessage(jid, { image: { url }, caption }); }
-    catch { await sendText(jid, caption); }
+    const messageId = generateMessageIDV2(sock.user?.id);
+    recordarIdPropio(messageId);
+    await sock.sendMessage(jid, contenido, { messageId });
+    registrarHistorial(jid, rol || 'bot', textoHistorial);
+}
+async function sendText(jid, text, rol) {
+    await enviar(jid, { text }, rol, text);
+}
+async function sendImage(jid, url, caption, rol) {
+    if (!sock) return;
+    try { await enviar(jid, { image: { url }, caption }, rol, '[Imagen] ' + (caption || '')); }
+    catch { await sendText(jid, caption, rol); }
 }
 async function sendAudio(jid, url) {
     if (!sock) return;
-    try { await sock.sendMessage(jid, { audio: { url }, mimetype: 'audio/ogg; codecs=opus', ptt: true }); }
-    catch { console.log('\u26a0\ufe0f Error enviando audio'); }
+    try { await enviar(jid, { audio: { url }, mimetype: 'audio/ogg; codecs=opus', ptt: true }, 'bot', '[Audio explicando los paquetes]'); }
+    catch { console.log('⚠️ Error enviando audio'); }
 }
 async function enviarPreguntaIdioma(userId) {
     try {
@@ -239,6 +275,8 @@ async function enviarMensajeAsesorFinal(userId) {
         await sendText(userId, '\ud83d\udc69\ud83c\udffb\u200d\ud83d\udcbc No hay problema, en unos minutos uno de nuestros asesores se comunicar\u00e1 con usted.\n\nEstamos para servirle, que tenga un excelente d\u00eda. \u2728');
         const estado = userStates.get(userId);
         if (estado) { estado.conversacionLibre = true; estado.paso = 'libre'; }
+        const ult = [...((estado && estado.historial) || [])].reverse().find(h => h.rol === 'cliente');
+        await pasarACristopher(userId, 'No eligi\u00f3 una opci\u00f3n del men\u00fa y se le dijo que un asesor le escribe', ult ? 'Cliente: "' + (ult.texto || '').slice(0, 300) + '"' : '');
     } catch (err) { console.error('\u274c Error asesor final:', err.message); }
     finally { processingUsers.delete(userId); }
 }
@@ -249,6 +287,8 @@ async function enviarMensajeAsesorSolicitado(userId, esEspanol) {
             : '\ud83d\udc69\ud83c\udffb\u200d\ud83d\udcbc Of course! An advisor will contact you shortly.\n\nPlease wait, we are here to help you. \u2728');
         const estado = userStates.get(userId);
         if (estado) { estado.conversacionLibre = true; estado.paso = 'libre'; estado.respondioPostSecuencia = true; }
+        const ult = [...((estado && estado.historial) || [])].reverse().find(h => h.rol === 'cliente');
+        await pasarACristopher(userId, 'El cliente pidi\u00f3 hablar con un asesor', ult ? 'Cliente: "' + (ult.texto || '').slice(0, 300) + '"' : '');
     } catch (err) { console.error('\u274c Error asesor solicitado:', err.message); }
     finally { processingUsers.delete(userId); }
 }
@@ -288,7 +328,7 @@ async function enviarPuenteEmocional(userId, tipoEvento, esEspanol) {
         } else {
             await sendImage(userId, FIREBASE_SHOWERBABY, '\ud83c\udf89 *Ejemplo 1* \u2728\n\nUna revelaci\u00f3n de g\u00e9nero que enamor\u00f3 a todos los invitados. \ud83d\udc76\ud83d\udc9b\n\ud83d\udc49 https://invitarts.com/revelacion-de-genero-una-celebracion-unica/');
             await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
-            await sendImage(userId, FIREBASE_BAUTIZO, '\ud83d\udc4b *Ejemplo 2* \u2728\n\nSamara recibi\u00f3 su bautizo con una invitaci\u00f3n que sus pap\u00e1s guardan con cari\u00f1o. \ud83d\ude4f\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/');
+            await sendImage(userId, FIREBASE_BAUTIZO, '\ud83d\udc4b *Ejemplo 2* \u2728\n\nSamara recibi\u00f3 una invitaci\u00f3n a la altura de su gran d\u00eda, con estilo propio y llena de detalles especiales.\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/');
         }
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
         await sendText(userId, 'Sus invitados confirmaron directo desde ah\u00ed \u2014 sin llamadas, sin perseguir a nadie. \ud83d\ude0a');
@@ -697,61 +737,96 @@ async function manejarQuizMenu2(userId, msg) {
     await sendText(userId, 'Escriba 1 o 2 por favor \ud83d\ude0a');
 }
 
+// Los seguimientos se guardan como horas programadas en el estado del chat (no en setTimeout),
+// así sobreviven a deploys y reinicios. El reloj (tickProgramador) los envía cuando toca.
 function programarSeguimientos(userId, esEspanol, phone, personaInicial) {
     seguimientoPersona.set(userId, personaInicial);
+    const e = userStates.get(userId);
+    if (!e) return;
     const now = new Date();
-    setTimeout(async () => {
-        const e = userStates.get(userId);
-        if (!e || !e.secuenciaCompleta || e.respondioPostSecuencia || e.seguimiento1Enviado || e.duenoAtendio) return;
-        try {
-            const saludo = getSaludoEcuador();
-            const nombre = personaInicial === 'carolina' ? 'Carolina' : 'Cristopher';
-            await sendText(userId, saludo + ', le saluda *' + nombre + '* de *Invitartes* \ud83d\ude0a \u00bfPara qu\u00e9 fecha tiene previsto su evento?');
-            e.seguimiento1Enviado = true;
-        } catch { console.log('\u26a0\ufe0f Error seg 1'); }
-    }, 7 * 60 * 1000);
-    setTimeout(async () => {
-        const e = userStates.get(userId);
-        if (!e || !e.secuenciaCompleta || e.respondioPostSecuencia || !e.seguimiento1Enviado || e.seguimiento2Enviado || e.duenoAtendio) return;
-        try {
-            await sendText(userId, esEspanol ? '\u00bfTiene alguna pregunta? Estamos para servirle \ud83d\ude0a' : 'Any questions? We are here to help you \ud83d\ude0a');
-            e.seguimiento2Enviado = true;
-        } catch { console.log('\u26a0\ufe0f Error seg 2'); }
-    }, 14 * 60 * 1000);
     const slot = clienteContador % 3;
     const horaSiguiente = new Date(now);
     horaSiguiente.setDate(horaSiguiente.getDate() + 1);
     if (slot === 0) horaSiguiente.setUTCHours(13, 37, 0, 0);
     else if (slot === 1) horaSiguiente.setUTCHours(16, 45, 0, 0);
     else horaSiguiente.setUTCHours(22, 45, 0, 0);
-    const msSiguiente = Math.max(horaSiguiente.getTime() - now.getTime(), 60000);
-    setTimeout(async () => {
-        const e = userStates.get(userId);
-        if (!e || !e.secuenciaCompleta || e.respondioPostSecuencia || e.seguimiento3Enviado || e.duenoAtendio) return;
-        try {
-            const pa = seguimientoPersona.get(userId) || personaInicial;
-            const nombreSig = (pa === 'carolina') ? 'Cristopher' : 'Carolina';
-            const saludo = getSaludoEcuador();
-            await sendText(userId, saludo + ', le saluda *' + nombreSig + '* de *Invitartes*. Ayer nos escribi\u00f3 preguntando por nuestras invitaciones, \u00bfpudo revisarlas? Si tiene alguna duda com\u00e9ntenos, estamos para servirle \ud83d\ude0a');
-            e.seguimiento3Enviado = true;
-        } catch { console.log('\u26a0\ufe0f Error seg 3'); }
-    }, msSiguiente);
     const siete1145 = new Date(now);
     siete1145.setDate(siete1145.getDate() + 7);
     siete1145.setUTCHours(16, 45, 0, 0);
-    const ms7d = Math.max(siete1145.getTime() - now.getTime(), 60000);
-    setTimeout(async () => {
-        const e = userStates.get(userId);
-        if (!e || !e.secuenciaCompleta || e.respondioPostSecuencia || e.seguimiento7dEnviado || e.duenoAtendio) return;
-        try {
-            const imgRem = (e.tipoEvento === 'xv') ? FIREBASE_URLS.imagenRemarketingQuince : FIREBASE_URLS.imagenRemarketingBoda;
-            const fechaLimite = getFechaLimiteRemarketing();
-            await sendImage(userId, imgRem, esEspanol
-                ? '\u00a1Hola! \ud83d\udc4b Hace unos d\u00edas nos escribiste por una invitaci\u00f3n digital.\n\u00bfTodav\u00eda la est\u00e1s buscando? \u2728\n\n\ud83c\udf81 Las pr\u00f3ximas 15 reservas reciben *GRATIS* nuestra P\u00e1gina de Fotograf\u00edas Premium con QR (valorada en $50) \u2014 *' + fechaLimite + '*\n\nPuedes empezar con solo *$10 de abono*.\n\ud83d\udee1\ufe0f Si no te encanta, te devolvemos tu dinero.\n\n\u00bfTodav\u00eda necesitas la invitaci\u00f3n? \ud83d\ude0a'
-                : 'Hello! \ud83d\udc4b A few days ago you wrote to us about a digital invitation.\nAre you still looking for one? \u2728\n\nStart with only *$10 deposit*.\n\ud83d\udee1\ufe0f If you don\'t love it, we\'ll refund your money.\n\nDo you still need the invitation? \ud83d\ude0a');
-            e.seguimiento7dEnviado = true;
-        } catch { console.log('\u26a0\ufe0f Error seg 7d'); }
-    }, ms7d);
+    e.seg = {
+        persona: personaInicial,
+        esEspanol,
+        t1: now.getTime() + 7 * 60 * 1000,
+        t2: now.getTime() + 14 * 60 * 1000,
+        t3: now.getTime() + Math.max(horaSiguiente.getTime() - now.getTime(), 60000),
+        t7: now.getTime() + Math.max(siete1145.getTime() - now.getTime(), 60000),
+    };
+    store.guardar();
+}
+async function procesarSeguimientos(userId, e, ahora) {
+    const s = e.seg;
+    if (!s) return;
+    const bloqueado = !e.secuenciaCompleta || e.respondioPostSecuencia || e.duenoAtendio;
+    if (s.t1 && ahora >= s.t1) {
+        s.t1 = null;
+        if (!bloqueado && !e.seguimiento1Enviado) {
+            try {
+                const saludo = getSaludoEcuador();
+                const nombre = s.persona === 'carolina' ? 'Carolina' : 'Cristopher';
+                await sendText(userId, saludo + ', le saluda *' + nombre + '* de *Invitartes* 😊 ¿Para qué fecha tiene previsto su evento?');
+                e.seguimiento1Enviado = true;
+            } catch { console.log('⚠️ Error seg 1'); }
+        }
+    }
+    if (s.t2 && ahora >= s.t2) {
+        s.t2 = null;
+        if (!bloqueado && e.seguimiento1Enviado && !e.seguimiento2Enviado) {
+            try {
+                await sendText(userId, s.esEspanol ? '¿Tiene alguna pregunta? Estamos para servirle 😊' : 'Any questions? We are here to help you 😊');
+                e.seguimiento2Enviado = true;
+            } catch { console.log('⚠️ Error seg 2'); }
+        }
+    }
+    if (s.t3 && ahora >= s.t3) {
+        s.t3 = null;
+        if (!bloqueado && !e.seguimiento3Enviado) {
+            try {
+                const nombreSig = (s.persona === 'carolina') ? 'Cristopher' : 'Carolina';
+                const saludo = getSaludoEcuador();
+                await sendText(userId, saludo + ', le saluda *' + nombreSig + '* de *Invitartes*. Ayer nos escribió preguntando por nuestras invitaciones, ¿pudo revisarlas? Si tiene alguna duda coméntenos, estamos para servirle 😊');
+                e.seguimiento3Enviado = true;
+            } catch { console.log('⚠️ Error seg 3'); }
+        }
+    }
+    if (s.t7 && ahora >= s.t7) {
+        s.t7 = null;
+        if (!bloqueado && !e.seguimiento7dEnviado) {
+            try {
+                const imgRem = (e.tipoEvento === 'xv') ? FIREBASE_URLS.imagenRemarketingQuince : FIREBASE_URLS.imagenRemarketingBoda;
+                const fechaLimite = getFechaLimiteRemarketing();
+                await sendImage(userId, imgRem, s.esEspanol
+                    ? '¡Hola! 👋 Hace unos días nos escribiste por una invitación digital.\n¿Todavía la estás buscando? ✨\n\n🎁 Las próximas 15 reservas reciben *GRATIS* nuestra Página de Fotografías Premium con QR (valorada en $50) — *' + fechaLimite + '*\n\nPuedes empezar con solo *$10 de abono*.\n🛡️ Si no te encanta, te devolvemos tu dinero.\n\n¿Todavía necesitas la invitación? 😊'
+                    : 'Hello! 👋 A few days ago you wrote to us about a digital invitation.\nAre you still looking for one? ✨\n\nStart with only *$10 deposit*.\n🛡️ If you don\'t love it, we\'ll refund your money.\n\nDo you still need the invitation? 😊');
+                e.seguimiento7dEnviado = true;
+            } catch { console.log('⚠️ Error seg 7d'); }
+        }
+    }
+    if (!s.t1 && !s.t2 && !s.t3 && !s.t7) e.seg = null;
+    // Retoma de la venta al día siguiente cuando la IA atendió de noche.
+    if (e.retoma && ahora >= e.retoma.ts) {
+        const r = e.retoma;
+        e.retoma = null;
+        const ultimo = (e.historial || [])[e.historial.length - 1];
+        const sinActividad = ultimo && ultimo.rol === 'ia' && ultimo.ts <= r.creado + 60000;
+        if (sinActividad && !e.pasadoACristopher && !(e.iaPausadaHasta > ahora)) {
+            try {
+                const persona = (s && s.persona) || seguimientoPersona.get(userId) || 'carolina';
+                const nombre = persona === 'carolina' ? 'Carolina' : 'Cristopher';
+                await sendText(userId, getSaludoEcuador() + ', le saluda *' + nombre + '* de *Invitartes* 😊 Anoche conversamos sobre su invitación, ¿le quedó alguna duda? Si desea, hoy mismo dejamos apartada su fecha ✨');
+            } catch { console.log('⚠️ Error retoma'); }
+        }
+    }
+    store.guardar();
 }
 async function enviarFlujoPaquetes(userId, esEspanol, tipoEvento, phone) {
     try {
@@ -774,8 +849,8 @@ async function enviarFlujoPaquetes(userId, esEspanol, tipoEvento, phone) {
         let paquetesText;
         if (esNavidad) {
             paquetesText = esEspanol
-                ? '\ud83c\udf84 *Paquetes Navide\u00f1os* \u2744\ufe0f\nTodas nuestras invitaciones son completamente personalizadas \ud83c\udfa8\n\n*ESSENTIAL* \u2014 ~~$85~~ *$56*\nBasado en plantilla, una sola invitaci\u00f3n para todos, sin fotos, sencillo y bonito.\n\ud83d\udc49 (Ejemplo ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 ~~$105~~ *$69*\nDise\u00f1o con nombre y n\u00famero de pases personalizados + 4 fotos + m\u00fasica y plataforma de env\u00edos.\n\ud83d\udc49 (Ejemplo DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*\u00c9LITE* \u2014 ~~$130~~ *$85* \ud83d\udc51\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + \u00edconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\ud83d\udc49 (Ejemplo \u00c9LITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/'
-                : '\ud83c\udf84 *Christmas Packages* \u2744\ufe0f\nAll our invitations are completely personalized \ud83c\udfa8\n\n*ESSENTIAL* \u2014 ~~$85~~ *$56*\nTemplate-based.\n\ud83d\udc49 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 ~~$105~~ *$69*\nCustom name + 4 photos + music.\n\ud83d\udc49 (Example DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*ELITE* \u2014 ~~$130~~ *$85* \ud83d\udc51\nEverything in Deluxe + unlimited invitations + up to 20 photos.\n\ud83d\udc49 (Example ELITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/';
+                ? '\ud83c\udf84 *Paquetes Navide\u00f1os* \u2744\ufe0f\nTodas nuestras invitaciones son completamente personalizadas \ud83c\udfa8\n\n*ESSENTIAL* \u2014 ~$85~ *$56*\nBasado en plantilla, una sola invitaci\u00f3n para todos, sin fotos, sencillo y bonito.\n\ud83d\udc49 (Ejemplo ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 ~$105~ *$69*\nDise\u00f1o con nombre y n\u00famero de pases personalizados + 4 fotos + m\u00fasica y plataforma de env\u00edos.\n\ud83d\udc49 (Ejemplo DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*\u00c9LITE* \u2014 ~$130~ *$85* \ud83d\udc51\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + \u00edconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\ud83d\udc49 (Ejemplo \u00c9LITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/'
+                : '\ud83c\udf84 *Christmas Packages* \u2744\ufe0f\nAll our invitations are completely personalized \ud83c\udfa8\n\n*ESSENTIAL* \u2014 ~$85~ *$56*\nTemplate-based.\n\ud83d\udc49 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 ~$105~ *$69*\nCustom name + 4 photos + music.\n\ud83d\udc49 (Example DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*ELITE* \u2014 ~$130~ *$85* \ud83d\udc51\nEverything in Deluxe + unlimited invitations + up to 20 photos.\n\ud83d\udc49 (Example ELITE) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/';
         } else if (tipoEvento === 'xv') {
             paquetesText = esEspanol
                 ? '\ud83c\udf81 *Nuestros Paquetes*\nTodas nuestras invitaciones son completamente personalizadas \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nBasado en plantilla, una sola invitaci\u00f3n para todos, sin fotos, sencillo y bonito.\n\ud83d\udc49 (Ejemplo ESSENTIAL) https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-muestra/\n\n*DELUXE* \u2014 $105\nDise\u00f1o con nombre y n\u00famero de pases personalizados + 4 fotos + m\u00fasica y plataforma de env\u00edos.\n\ud83d\udc49 (Ejemplo DELUXE) https://invitartes.com/erase-una-vez-mis-xv-anos-johanna/\n\n*\u00c9LITE* \u2014 $130 \ud83d\udc51\nTodo lo del Deluxe + *invitaciones ilimitadas* + hasta 20 fotos + \u00edconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\ud83d\udc49 (Ejemplo \u00c9LITE) https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/'
@@ -793,11 +868,11 @@ async function enviarFlujoPaquetes(userId, esEspanol, tipoEvento, phone) {
                     ? '\ud83c\udf81 *Our Packages*\nAll our invitations are completely personalized \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nTemplate-based.\n\ud83d\udc49 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 $105\nCustom name + 4 photos + music.\n\ud83d\udc49 (Example DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*ELITE* \u2014 $130 \ud83d\udc51\nEverything in Deluxe + unlimited invitations + up to 20 photos.\n\ud83d\udc49 (Elite Example) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/'
                     : '\ud83c\udf81 *Our Packages*\nAll our invitations are completely personalized \ud83c\udfa8\n\n*ESSENTIAL* \u2014 $85\nTemplate-based.\n\ud83d\udc49 (Example ESSENTIAL) https://invitartes.com/mi-bautizo-sol-isabella-muestra/\n\n*DELUXE* \u2014 $105\nCustom name + 4 photos + music.\n\ud83d\udc49 (Example DELUXE) https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/\n\n*ELITE* \u2014 $130 \ud83d\udc51\nEverything in Deluxe + unlimited invitations + up to 20 photos.\n\ud83d\udc49 (Elite Example) https://invitarts.com/revelacion-de-genero-una-celebracion-unica/');
         }
-        await sendImage(userId, imagenAbono, paquetesText);
+        await sendImage(userId, imagenAbono, esNavidad ? paquetesText : localizarPrecios(paquetesText, phone));
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
         await sendText(userId, esEspanol
-            ? 'Para iniciar, complete este formulario:\n\ud83d\udcdd ' + FORM + '\n\n_(No es necesario llenarlo todo ahora \u2014 lo m\u00e1s importante es la crom\u00e1tica o tem\u00e1tica. El resto nos lo puede pasar despu\u00e9s.)_\n\nEmpezamos con un abono de *$10*:\n\n' + getDatosBancarios(phone, esEspanol) + '\n\nEl saldo restante lo cancela al momento de la entrega. \u2728'
-            : 'To get started, fill out this form:\n\ud83d\udcdd ' + FORM + '\n\n_(No need to fill everything now \u2014 the most important thing is the color palette or theme. You can send the rest later.)_\n\nWe start with a *$10* deposit:\n\n' + getDatosBancarios(phone, esEspanol) + '\n\nThe remaining balance is due upon delivery. \u2728');
+            ? 'Para iniciar, complete este formulario:\n\ud83d\udcdd ' + FORM + '\n\n_(No es necesario llenarlo todo ahora \u2014 lo m\u00e1s importante es la crom\u00e1tica o tem\u00e1tica. El resto nos lo puede pasar despu\u00e9s.)_\n\n' + (esMexico(phone) ? '' : 'Empezamos con un abono de *$10*:\n\n') + getDatosBancarios(phone, esEspanol) + (esMexico(phone) ? '' : '\n\nEl saldo restante lo cancela al momento de la entrega. \u2728')
+            : 'To get started, fill out this form:\n\ud83d\udcdd ' + FORM + '\n\n_(No need to fill everything now \u2014 the most important thing is the color palette or theme. You can send the rest later.)_\n\n' + getDatosBancarios(phone, esEspanol));
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
         await sendText(userId, esEspanol
             ? 'Si tiene alguna pregunta, por favor com\u00e9ntenos, estamos para servirle \u2728'
@@ -812,6 +887,14 @@ async function enviarFlujoPaquetes(userId, esEspanol, tipoEvento, phone) {
         }
         const personaInicial = (clienteContador % 2 === 0) ? 'carolina' : 'cristopher';
         programarSeguimientos(userId, esEspanol, phone, personaInicial);
+        // Si el cliente escribió mientras se enviaba la secuencia, ese mensaje no se pierde:
+        // cuenta como respuesta (no van los seguimientos) y la IA lo contesta si nadie lo hace.
+        if (estado && estado.escribioDuranteSecuencia) {
+            estado.escribioDuranteSecuencia = false;
+            estado.respondioPostSecuencia = true;
+            programarIA(userId, estado);
+        }
+        store.guardar();
     } catch (err) { console.error('\u274c Error flujo paquetes:', err.message); }
 }
 async function enviarSecuenciaXV(userId, phone) {
@@ -874,8 +957,8 @@ async function enviarSecuencia(userId, esEspanol, tipoEvento, phone) {
                     : '\ud83c\udf89 *Example 1* \u2728\n\nA gender reveal that everyone loved. \ud83d\udc76\ud83d\udc9b\n\ud83d\udc49 https://invitarts.com/revelacion-de-genero-una-celebracion-unica/');
                 await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
                 await sendImage(userId, FIREBASE_BAUTIZO, esEspanol
-                    ? '\ud83d\udc4b *Ejemplo 2* \u2728\n\nSamara recibi\u00f3 su bautizo con una invitaci\u00f3n que sus pap\u00e1s guardan con cari\u00f1o. \ud83d\ude4f\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/'
-                    : '\ud83d\udc4b *Example 2* \u2728\n\nSamara celebrated her baptism with an invitation her parents treasure. \ud83d\ude4f\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/');
+                    ? '\ud83d\udc4b *Ejemplo 2* \u2728\n\nSamara recibi\u00f3 una invitaci\u00f3n a la altura de su gran d\u00eda, con estilo propio y llena de detalles especiales.\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/'
+                    : '\ud83d\udc4b *Example 2* \u2728\n\nSamara got an invitation worthy of her big day, with her own style and full of special details.\n\ud83d\udc49 https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/');
             }
         }
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
@@ -886,8 +969,163 @@ async function enviarSecuencia(userId, esEspanol, tipoEvento, phone) {
     } catch (err) { console.error('\u274c Error secuencia:', err.message); }
     finally { processingUsers.delete(userId); }
 }
+// ── IA: responde cuando el cliente escribe y nadie contesta a tiempo ───────
+const MEDIA_DIR = path.join(cfg.DATA_DIR, 'media');
+
+function paisDe(phone, e) {
+    if (esMexico(phone)) return 'mexico';
+    if (e && e.esEspanol === false) return 'internacional';
+    if (esAngloparlante(phone)) return 'internacional';
+    return 'ecuador';
+}
+function datosBancariosIA(pais) {
+    if (pais === 'mexico') return cfg.bancos.mexico;
+    if (pais === 'internacional') return cfg.bancos.internacional;
+    return cfg.bancos.ecuador;
+}
+function iaDisponible(e, ahora = Date.now()) {
+    if (!cfg.ia.activa || !process.env.ANTHROPIC_API_KEY && !ia.__clientePrueba) return false;
+    if (e.pasadoACristopher) return false;
+    if (e.iaPausadaHasta && e.iaPausadaHasta > ahora) return false;
+    return true;
+}
+// El cliente escribió: si nadie le responde en IA_ESPERA_MIN minutos, contesta la IA.
+function programarIA(userId, e) {
+    if (!iaDisponible(e)) return;
+    if (!e.iaDue) e.iaDue = Date.now() + cfg.ia.esperaMin * 60 * 1000;
+    store.guardar();
+}
+// Le pasa el chat al dueño: la IA se calla en este chat y le avisa al celular.
+async function pasarACristopher(userId, motivo, detalle) {
+    const e = userStates.get(userId);
+    if (e) { e.pasadoACristopher = true; e.iaDue = null; store.guardar(); }
+    const phone = userId.replace('@s.whatsapp.net', '');
+    await ia.notificar('Invitartes: atender chat', '📱 +' + phone + '\nMotivo: ' + motivo + (detalle ? '\n\n' + detalle : ''), phone);
+}
+async function guardarMedia(message, id) {
+    try {
+        const buffer = message._bufferPrueba || await downloadMediaMessage(message, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: sock.updateMediaMessage });
+        fs.mkdirSync(MEDIA_DIR, { recursive: true });
+        fs.writeFileSync(path.join(MEDIA_DIR, id), buffer);
+        return true;
+    } catch (err) { console.error('⚠️ No se pudo descargar el archivo:', err.message); return false; }
+}
+// Posición del último mensaje que respondió una persona o la IA (los mensajes automáticos del bot no cuentan).
+function indiceUltimaRespuesta(historial) {
+    for (let i = historial.length - 1; i >= 0; i--) if (historial[i].rol === 'ia' || historial[i].rol === 'dueno') return i;
+    return -1;
+}
+function clienteEsperaRespuesta(historial) {
+    const desde = indiceUltimaRespuesta(historial);
+    return historial.some((h, i) => i > desde && h.rol === 'cliente');
+}
+function cargarMediaPendiente(historial) {
+    // Solo los archivos que el cliente mandó después de nuestra última respuesta.
+    const imagenes = {};
+    const desde = indiceUltimaRespuesta(historial);
+    for (let i = historial.length - 1; i > desde; i--) {
+        const h = historial[i];
+        if (h.media) {
+            try {
+                const data = fs.readFileSync(path.join(MEDIA_DIR, h.media));
+                if (data.length < 4.5 * 1024 * 1024) imagenes[h.media] = { tipo: h.mediaTipo, data: data.toString('base64') };
+            } catch {}
+        }
+    }
+    return imagenes;
+}
+async function ejecutarIA(userId, e) {
+    e.iaDue = null;
+    const historial = e.historial || [];
+    if (!clienteEsperaRespuesta(historial)) return; // ya le respondió alguien
+    const phone = userId.replace('@s.whatsapp.net', '');
+    const pais = paisDe(phone, e);
+    processingUsers.set(userId, Date.now());
+    try {
+        try { await sock.sendPresenceUpdate('composing', userId); } catch {}
+        const res = await ia.responder({
+            historial, imagenes: cargarMediaPendiente(historial),
+            pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
+            formEnviado: !!e.formEnviado, primeraVezIA: !e.iaYaRespondio, esEspanol: e.esEspanol !== false,
+        });
+        // Si el dueño escribió mientras la IA pensaba, la IA no envía nada.
+        if (e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) return;
+        for (const texto of res.mensajes) {
+            try { await sock.sendPresenceUpdate('composing', userId); } catch {}
+            await sleep(Math.min(1500 + texto.length * 25, 6000)); // ritmo humano
+            if (e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) return;
+            await sendText(userId, texto, 'ia');
+        }
+        try { await sock.sendPresenceUpdate('paused', userId); } catch {}
+        if (res.mensajes.length) e.iaYaRespondio = true;
+        e.respondioPostSecuencia = true; // la IA respondió: no van los seguimientos programados
+        const ultimoCliente = [...historial].reverse().find(h => h.rol === 'cliente');
+        const c = res.comprobante || {};
+        if (c.hay) {
+            if (!e.formEnviado) {
+                await sleep(1500);
+                await sendText(userId, (e.esEspanol === false ? 'To move forward, please fill out this form:\n📝 ' : 'Para avanzar, complete este formulario:\n📝 ') + FORM, 'ia');
+            }
+            await ia.notificar('Invitartes: comprobante recibido',
+                '📱 +' + phone + '\nMonto: ' + (c.monto || '?') + (c.coincide ? ' ✅ coincide' : ' ⚠️ NO coincide con lo esperado') +
+                '\nFecha: ' + (c.fecha || '?') + '\nBanco: ' + (c.banco || '?') + '\nN.º: ' + (c.numero || '?') +
+                (c.observacion ? '\nNota: ' + c.observacion : '') + '\n\nRevise su banco antes de confirmar.', phone);
+        }
+        if (res.pasar_a_cristopher) {
+            await pasarACristopher(userId, res.motivo || 'La IA necesita ayuda', 'Cliente: "' + ((ultimoCliente && ultimoCliente.texto) || '[archivo]').slice(0, 300) + '"');
+        } else if (ia.esNoche(Date.now()) && !e.retoma) {
+            // De noche solo responde; al día siguiente se retoma la venta.
+            e.retoma = { ts: ia.proximaHoraEC(Date.now(), 10), creado: Date.now() }; // mañana 10:00 Ecuador
+        }
+    } catch (err) {
+        console.error('❌ Error IA:', err.message);
+        await ia.notificar('Invitartes: la IA fallo', '📱 +' + phone + '\nLa IA no pudo responder (' + String(err.message).slice(0, 120) + '). Responda usted, por favor.', phone);
+    } finally {
+        processingUsers.delete(userId);
+        store.guardar();
+    }
+}
+// Reloj: cada 20 s revisa seguimientos y respuestas pendientes de la IA.
+let tickEnCurso = false;
+async function tickProgramador() {
+    if (tickEnCurso || !sock || !isConnected) return;
+    tickEnCurso = true;
+    try {
+        const ahora = Date.now();
+        for (const [userId, e] of userStates) {
+            try {
+                if (e.seg || e.retoma) await procesarSeguimientos(userId, e, ahora);
+                if (e.iaDue && ahora >= e.iaDue) {
+                    if (!iaDisponible(e, ahora)) { e.iaDue = null; continue; }
+                    if (!ia.enHorario(ahora)) { e.iaDue = ia.proximaApertura(ahora); store.guardar(); continue; }
+                    if (processingUsers.has(userId)) continue;
+                    await ejecutarIA(userId, e);
+                }
+            } catch (err) { console.error('❌ Error programador:', err.message); }
+        }
+    } finally { tickEnCurso = false; }
+}
+
+// ── Estado persistente ─────────────────────────────────────────────────────
+function cargarEstado() {
+    const data = store.cargar();
+    if (data) {
+        for (const [k, v] of Object.entries(data.userStates || {})) userStates.set(k, v);
+        for (const [k, v] of Object.entries(data.seguimientoPersona || {})) seguimientoPersona.set(k, v);
+        clienteContador = data.clienteContador || 0;
+        console.log('💾 Estado cargado: ' + userStates.size + ' chats, contador ' + clienteContador);
+    }
+    store.registrar(() => ({
+        version: 1,
+        clienteContador,
+        userStates: Object.fromEntries(userStates),
+        seguimientoPersona: Object.fromEntries(seguimientoPersona),
+    }));
+}
+
 async function startBot() {
-    const { state, saveCreds } = await useMultiFileAuthState('./auth_info');
+    fs.mkdirSync(cfg.AUTH_DIR, { recursive: true });
+    const { state, saveCreds } = await useMultiFileAuthState(cfg.AUTH_DIR);
     const { version } = await fetchLatestBaileysVersion();
     sock = makeWASocket({
         version, auth: state,
@@ -910,14 +1148,24 @@ async function startBot() {
         }
         if (connection === 'open') { isConnected = true; qrCodeData = ''; console.log('\u2705 Bot conectado!'); }
     });
-    sock.ev.on('messages.upsert', async ({ messages, type }) => {
-        if (type !== 'notify') return;
+    sock.ev.on('messages.upsert', manejarUpsert);
+}
+async function manejarUpsert({ messages, type }) {
+    {
+        if (type !== 'notify' && type !== 'append') return;
         for (const message of messages) {
             try {
                 if (message.key.remoteJid?.endsWith('@g.us')) continue;
+                if (message.key.remoteJid === 'status@broadcast' || message.key.remoteJid?.endsWith('@newsletter')) continue;
                 const userId = message.key.remoteJid;
                 const phone = userId ? userId.replace('@s.whatsapp.net', '') : '';
                 if (message.key.fromMe) {
+                    // Mensajes que mandó el propio bot o la IA: no son del dueño.
+                    if (idsPropios.has(message.key.id)) continue;
+                    // Mensajes viejos (sincronización al reconectar): se ignoran.
+                    const tsMsg = Number(message.messageTimestamp || 0) * 1000;
+                    if (tsMsg && Date.now() - tsMsg > 10 * 60 * 1000) continue;
+                    if (message.message?.protocolMessage || message.message?.reactionMessage) continue;
                     let e = userStates.get(userId);
                     if (!e) {
                         userStates.set(userId, {
@@ -930,19 +1178,59 @@ async function startBot() {
                             menuMapa: null, opcionesUsadas: [], intentoMenuB: 0
                         });
                     } else { e.duenoAtendio = true; }
+                    e = userStates.get(userId);
+                    // El dueño escribió: se pausan la IA (12 h) y los seguimientos de este chat.
+                    e.iaPausadaHasta = Date.now() + cfg.ia.pausaDuenoHoras * 60 * 60 * 1000;
+                    e.iaDue = null; e.retoma = null; e.pasadoACristopher = false;
+                    const txtDueno = message.message?.conversation || message.message?.extendedTextMessage?.text ||
+                        message.message?.imageMessage?.caption || (message.message?.imageMessage ? '[Imagen]' : '[Mensaje]');
+                    registrarHistorial(userId, 'dueno', txtDueno);
                     console.log('\ud83d\udc64 Due\u00f1o atendi\u00f3: ' + userId);
                     continue;
                 }
-                const messageText = (message.message?.conversation || message.message?.extendedTextMessage?.text || '').trim();
-                if (!messageText) continue;
+                if (type !== 'notify') continue; // mensajes de clientes recibidos sin conexión: igual que antes, se ignoran
+                const m = message.message || {};
+                const docEsArchivo = m.documentMessage && /^(application\/pdf|image\/(jpeg|png|webp))$/.test(m.documentMessage.mimetype || '');
+                const mediaMsg = m.imageMessage || (docEsArchivo ? m.documentMessage : null);
+                const messageText = (m.conversation || m.extendedTextMessage?.text || mediaMsg?.caption || '').trim();
+                if (!messageText && !mediaMsg) continue;
                 const msgNorm = normalizarNumero(messageText);
-                console.log('\ud83d\udce9 ' + phone + ': "' + messageText + '"');
+                console.log('\ud83d\udce9 ' + phone + ': "' + (messageText || '[archivo]') + '"');
+                let estado = userStates.get(userId);
+                // Guardar en el historial lo que escribe el cliente (lo usa la IA).
+                if (estado) {
+                    let extra;
+                    if (mediaMsg && estado.secuenciaCompleta) {
+                        const idMedia = (message.key.id || String(Date.now())).replace(/[^A-Za-z0-9]/g, '');
+                        if (await guardarMedia(message, idMedia)) extra = { media: idMedia, mediaTipo: mediaMsg.mimetype || 'image/jpeg' };
+                    }
+                    registrarHistorial(userId, 'cliente', messageText || (mediaMsg ? '[Archivo]' : ''), extra);
+                }
+                if (!messageText) {
+                    // Foto o PDF sin texto: solo interesa después del flujo (comprobantes).
+                    if (estado && estado.secuenciaCompleta && !estado.duenoAtendio) {
+                        estado.respondioPostSecuencia = true;
+                        programarIA(userId, estado);
+                    } else if (estado && estado.duenoAtendio) {
+                        programarIA(userId, estado);
+                    }
+                    continue;
+                }
                 if (processingUsers.has(userId)) {
                     const elapsed = Date.now() - processingUsers.get(userId);
-                    if (elapsed < 5 * 60 * 1000) continue;
+                    if (elapsed < 5 * 60 * 1000) {
+                        if (estado && estado.paso === 'en_secuencia') estado.escribioDuranteSecuencia = true;
+                        else if (estado && (estado.secuenciaCompleta || estado.duenoAtendio)) programarIA(userId, estado);
+                        continue;
+                    }
                     processingUsers.delete(userId);
                 }
-                let estado = userStates.get(userId);
+                // Con la conversación ya libre, "ASESOR" pasa el chat directo al dueño.
+                if (estado && !estado.duenoAtendio && estado.conversacionLibre && /\basesor\b/i.test(messageText)) {
+                    processingUsers.set(userId, Date.now());
+                    await enviarMensajeAsesorSolicitado(userId, estado.esEspanol !== false);
+                    continue;
+                }
                 if (estado && !estado.duenoAtendio && !estado.conversacionLibre && esKeywordAsesor(messageText)) {
                     processingUsers.set(userId, Date.now());
                     await enviarMensajeAsesorSolicitado(userId, estado.esEspanol !== false);
@@ -950,22 +1238,21 @@ async function startBot() {
                 }
                 if (estado && !estado.duenoAtendio && messageText && esDeluxeVsElite(messageText)) {
                     processingUsers.set(userId, Date.now());
+                    if (estado.secuenciaCompleta) estado.respondioPostSecuencia = true;
                     await responderDeluxeVsElite(userId);
                     processingUsers.delete(userId);
                     continue;
                 }
                 if (estado && !estado.duenoAtendio && messageText && /^apartar$/i.test(messageText.trim())) {
                     processingUsers.set(userId, Date.now());
+                    if (estado.secuenciaCompleta) estado.respondioPostSecuencia = true;
                     await sendText(userId,
                         '\u00a1Qu\u00e9 emoci\u00f3n! \ud83c\udf89 Vamos a dejar lista su invitaci\u00f3n.\n\n' +
                         '*1\ufe0f\u20e3 Complete este formulario:*\n' +
                         '\ud83d\udcdd https://invitartes.com/plataforma-administracion-eventos/\n' +
                         '_(No es necesario llenarlo todo ahora. Lo m\u00e1s importante es la crom\u00e1tica o tem\u00e1tica; el resto nos lo puede pasar despu\u00e9s.)_\n\n' +
-                        '*2\ufe0f\u20e3 Aparte con un abono de $10:*\n' +
-                        '\ud83c\udfe6 Banco Pichincha\n' +
-                        '\ud83d\udcb3 Cuenta: 2216652652\n' +
-                        '\ud83e\udea6 C\u00e9dula: 1104753122\n' +
-                        '\ud83d\udc64 Titular: ALVAREZ GRANDA, GUIDO CRISTOPHER\n\n' +
+                        (esMexico(phone) ? '*2\ufe0f\u20e3 Aparte con un abono:*\n' + getDatosBancarios(phone, true) + '\n\n'
+                            : '*2\ufe0f\u20e3 Aparte con un abono de $10:*\n' + getDatosBancarios(phone, true) + '\n\n') +
                         '\ud83d\udcf8 Cuando haga el abono, env\u00ednos aqu\u00ed la foto del comprobante.\n\n' +
                         'El saldo restante lo cancela al momento de la entrega. \u2728\n' +
                         '\ud83d\udee1\ufe0f Y recuerde: si no le encanta, le devolvemos su dinero.'
@@ -977,6 +1264,7 @@ async function startBot() {
                 }
                 if (estado && !estado.duenoAtendio && messageText && /^paquetes?$/i.test(messageText.trim())) {
                     processingUsers.set(userId, Date.now());
+                    if (estado.secuenciaCompleta) estado.respondioPostSecuencia = true;
                     const pkRec = estado.paqueteRecomendado || null;
                     let pkText = '\ud83c\udf81 *Nuestros Paquetes*\nTodas nuestras invitaciones son completamente personalizadas \ud83c\udfa8\n\n' +
                         '*ESSENTIAL* \u2014 $85\nBasado en plantilla, una sola invitaci\u00f3n para todos, sencillo y bonito.\n\n' +
@@ -984,7 +1272,7 @@ async function startBot() {
                         '*\u00c9LITE* \u2014 $130 \ud83d\udc51\nTodo lo del Deluxe + invitaciones ilimitadas + hasta 20 fotos + iconos animados, animaciones premium, fecha m\u00e1xima de confirmaci\u00f3n y m\u00e1s.\n\n' +
                         '*\u00c9LITE PLUS* \u2014 $150 \ud83d\udc51\u2b50\nTodo lo del \u00c9lite + P\u00e1gina de Fotograf\u00edas Premium con QR para las mesas.';
                     if (pkRec) pkText += '\n\n\u2b50 *Este es el que le recomendamos: ' + pkRec + '*';
-                    await sendText(userId, pkText);
+                    await sendText(userId, localizarPrecios(pkText, phone));
                     processingUsers.delete(userId);
                     continue;
                 }
@@ -1001,6 +1289,7 @@ async function startBot() {
                         menuMapa: null, opcionesUsadas: [], intentoMenuB: 0
                     });
                     estado = userStates.get(userId);
+                    registrarHistorial(userId, 'cliente', messageText);
                     console.log('\ud83c\udd95 Cliente #' + clienteContador + ' | ' + phone);
                     if (esKeywordGuia(messageText)) {
                         estado.paso = 'guia_segmento';
@@ -1015,7 +1304,7 @@ async function startBot() {
                     }
                     continue;
                 }
-                if (estado.duenoAtendio) continue;
+                if (estado.duenoAtendio) { programarIA(userId, estado); continue; }
                 if (estado.paso === 'bienvenida' && esKeywordGuia(messageText)) {
                     processingUsers.set(userId, Date.now());
                     estado.paso = 'guia_segmento';
@@ -1042,8 +1331,7 @@ async function startBot() {
                     if (opciones[msgNorm]) {
                         processingUsers.set(userId, Date.now()); estado.paso = 'en_secuencia';
                         const t = opciones[msgNorm];
-                        if (t === 'xv') enviarSecuenciaXV(userId, phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
-                        else enviarSecuencia(userId, false, t, phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
+                        enviarSecuencia(userId, false, t, phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
                     } else if (msgNorm === '4') {
                         processingUsers.set(userId, Date.now());
                         estado.paso = 'en_secuencia'; estado.esNavidad = true;
@@ -1067,7 +1355,7 @@ async function startBot() {
                 if (estado.paso === 'guia_permiso') {
                     if (msgNorm === '1') {
                         processingUsers.set(userId, Date.now()); estado.paso = 'en_secuencia';
-                        enviarFlujoPaquetes(userId, estado.esEspanol !== false, estado.tipoEvento || 'boda', phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
+                        enviarFlujoPaquetes(userId, estado.esEspanol !== false, estado.tipoEvento || 'boda', phone).catch(err => console.error(err.message)).finally(() => processingUsers.delete(userId));
                     } else if (msgNorm === '2') {
                         await sendText(userId, '\u00a1Perfecto! Disfruta la gu\u00eda y si m\u00e1s adelante necesitas algo, aqu\u00ed estamos. \ud83d\udc9b');
                         estado.conversacionLibre = true; estado.paso = 'libre';
@@ -1123,11 +1411,11 @@ async function startBot() {
                     }
                     continue;
                 }
-                if (estado.secuenciaCompleta && estado.paso !== 'flujoB_menu') { estado.respondioPostSecuencia = true; continue; }
-                if (estado.conversacionLibre || estado.paso === 'libre') continue;
+                if (estado.secuenciaCompleta && estado.paso !== 'flujoB_menu') { estado.respondioPostSecuencia = true; programarIA(userId, estado); continue; }
+                if (estado.conversacionLibre || estado.paso === 'libre') { programarIA(userId, estado); continue; }
             } catch (err) { console.error('\u274c Error handler:', err.message); }
         }
-    });
+    }
 }
 app.get('/', async (req, res) => {
     if (isConnected) {
@@ -1139,14 +1427,29 @@ app.get('/', async (req, res) => {
     }
 });
 app.get('/health', (req, res) => {
-    res.json({ status: 'ok', connected: isConnected, clienteContador });
+    res.json({ status: 'ok', connected: isConnected, clienteContador, ia: cfg.ia.activa && !!process.env.ANTHROPIC_API_KEY, chats: userStates.size });
 });
-app.listen(PORT, '0.0.0.0', () => {
-    console.log('\n\ud83e\udd16 INVITARTES BOT v8.0 (Solo Flujo A + Banco Pichincha + Seguimientos mejorados)');
-    console.log('\ud83c\udf10 Puerto: ' + PORT);
-    startBot();
-});
-process.on('SIGTERM', () => process.exit(0));
+if (require.main === module) {
+    cargarEstado();
+    app.listen(PORT, '0.0.0.0', () => {
+        console.log('\n\ud83e\udd16 INVITARTES BOT v9.0 (IA con Claude + estado persistente)');
+        console.log('\ud83c\udf10 Puerto: ' + PORT + ' | Datos: ' + cfg.DATA_DIR + ' | Sesi\u00f3n: ' + cfg.AUTH_DIR);
+        console.log('\ud83e\udde0 IA: ' + (cfg.ia.activa && process.env.ANTHROPIC_API_KEY ? 'activa (' + cfg.ia.modelo + ')' : 'apagada (falta ANTHROPIC_API_KEY o IA_ACTIVA=0)') + ' | ntfy: ' + (cfg.ntfy.canal ? 's\u00ed' : 'no'));
+        startBot();
+        setInterval(() => { tickProgramador().catch(err => console.error('\u274c tick:', err.message)); }, 20 * 1000);
+    });
+}
+process.on('SIGTERM', () => { store.guardarAhora(); process.exit(0); });
+
+// Para el simulador de pruebas (test/simulador.js).
+module.exports = {
+    _test: {
+        userStates, processingUsers, idsPropios, cargarEstado, tickProgramador, programarIA,
+        setSock: (s) => { sock = s; isConnected = true; },
+        getContador: () => clienteContador,
+        manejar: (...args) => manejarUpsert(...args),
+    },
+};
 
 // Evitar que errores no capturados maten el proceso
 process.on('unhandledRejection', (reason) => {

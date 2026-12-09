@@ -1,0 +1,221 @@
+// IA de Invitartes: responde a los clientes con Claude cuando nadie contestó a tiempo.
+const Anthropic = require('@anthropic-ai/sdk');
+const cfg = require('./config');
+
+let cliente = null;
+function getCliente() {
+    if (!cliente) cliente = new Anthropic(); // lee ANTHROPIC_API_KEY del entorno
+    return cliente;
+}
+function setCliente(c) { cliente = c; } // para el simulador de pruebas
+
+// ── Hora de Ecuador (UTC-5, sin horario de verano) ─────────────────────────
+const OFFSET_EC = 5 * 60 * 60 * 1000;
+function horaEcuador(ts) {
+    const d = new Date(ts - OFFSET_EC);
+    return { h: d.getUTCHours(), m: d.getUTCMinutes(), y: d.getUTCFullYear(), mes: d.getUTCMonth(), dia: d.getUTCDate() };
+}
+function enHorario(ts) {
+    const { h } = horaEcuador(ts);
+    return h >= cfg.ia.horaInicio && h < cfg.ia.horaFin;
+}
+function esNoche(ts) {
+    const { h } = horaEcuador(ts);
+    return h >= cfg.ia.horaSoloResponder && h < cfg.ia.horaFin;
+}
+// Próximo momento en que abre el horario (hoy o mañana a las 8:00 EC).
+function proximaHoraEC(ts, hora) {
+    const { y, mes, dia } = horaEcuador(ts);
+    let objetivo = Date.UTC(y, mes, dia, hora, 0, 0) + OFFSET_EC;
+    if (objetivo <= ts) objetivo += 24 * 60 * 60 * 1000;
+    return objetivo;
+}
+function proximaApertura(ts) { return proximaHoraEC(ts, cfg.ia.horaInicio); }
+function navidadVigente(ts) {
+    const { y, mes, dia } = horaEcuador(ts);
+    const hoy = `${y}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+    return hoy <= cfg.precios.navidad.hasta;
+}
+function fechaLegible(ts) {
+    const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    const d = new Date(ts - OFFSET_EC);
+    return `${dias[d.getUTCDay()]} ${d.getUTCDate()} de ${meses[d.getUTCMonth()]} de ${d.getUTCFullYear()}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+// ── Instrucciones fijas (no cambian entre chats: se cachean) ───────────────
+const P = cfg.precios;
+const SISTEMA = `Usted es el asistente virtual de *Invitartes*, un negocio de invitaciones digitales de Loja, Ecuador, que atiende por WhatsApp. El dueño es Cristopher; Carolina también atiende. Usted responde cuando el equipo no alcanzó a contestar.
+
+# Cómo escribe
+- Trate siempre de "usted". Tono cálido, cercano y profesional, como el resto de mensajes de Invitartes. Emojis con moderación (1 o 2 por mensaje).
+- Mensajes cortos de WhatsApp: normalmente 1 mensaje, máximo 3. Cada uno de 1 a 4 líneas. Nada de listas largas salvo que el cliente pida detalle.
+- Formato de WhatsApp: *negrita* con un asterisco. No use títulos con #, ni tablas, ni markdown de enlaces; pegue los enlaces tal cual.
+- Responda lo que el cliente preguntó. No repita información que ya está en la conversación salvo que la pida.
+- Si el contexto indica que es su primera respuesta en este chat, empiece presentándose de forma natural: "Le saluda el asistente de Invitartes" o similar.
+- Si le preguntan si es una persona, diga con honestidad que es el asistente virtual de Invitartes y que Cristopher revisa la conversación.
+
+# Lo que vende Invitartes
+Invitaciones digitales personalizadas (bodas, XV años, bautizos, baby shower, cumpleaños, eventos de empresa, navidad) con una plataforma para gestionar invitados.
+Paquetes (Ecuador, USD):
+- *ESSENTIAL* $${P.ecuador.essential}: basado en plantilla, una sola invitación para todos, sin fotos, sencillo y bonito.
+- *DELUXE* $${P.ecuador.deluxe}: diseño con nombre y número de pases personalizados por invitado, hasta 4 fotos, música y plataforma de envíos (lista interactiva con botón de WhatsApp por invitado). Trabaja bajo un solo pedido: si pide 80 invitaciones se activan 80; después de la entrega cada invitación adicional cuesta $10.
+- *ÉLITE* $${P.ecuador.elite} (el más recomendado): todo lo del Deluxe + invitaciones ilimitadas (el cliente mismo genera nuevas cuando quiera), hasta 20 fotos, íconos animados, animaciones premium, contadores en tiempo real (invitados, pases, asistentes, confirmaciones), fecha máxima de confirmación, registro de asistentes el día del evento, mensaje de WhatsApp configurable, número de mesa, bandeja de entrada con mensajes de cariño de los invitados, galería con fotos que suben los invitados, soporte prioritario hasta el día del evento.
+- *ÉLITE PLUS* $${P.ecuador.elitePlus}: todo lo del Élite + Página de Fotografías Premium con QR: un PDF con QR para las mesas; los invitados lo escanean y suben sus fotos a una galería exclusiva que se actualiza en tiempo real.
+- Galería con QR como adicional a otro paquete: +$${P.ecuador.galeriaQR}.
+México (MXN): Essential $${P.mexico.essential}, Deluxe $${P.mexico.deluxe}, Élite $${P.mexico.elite}, Élite Plus $${P.mexico.elitePlus}. Abono para apartar: $${P.mexico.abono} MXN.
+Navidad: ${P.navidad.descuento} de descuento SOLO en invitaciones navideñas (cenas de empresa, cenas familiares, fiestas navideñas) hasta el ${P.navidad.hasta} inclusive, con entrega en ${P.navidad.entrega}. Precios navideños: Essential $${P.navidad.essential}, Deluxe $${P.navidad.deluxe}, Élite $${P.navidad.elite}. El descuento no aplica a bodas, XV ni otros eventos aunque sean en diciembre. No hay precio navideño para Élite Plus ni para México: si lo piden, consulte a Cristopher.
+
+# Políticas
+- Para apartar se empieza con un abono de $${P.ecuador.abono} (México: $${P.mexico.abono} MXN). El saldo se paga al momento de la entrega.
+- Entrega en máximo 5 días laborables desde que el cliente llena el formulario (navideñas: ${P.navidad.entrega}). Si el cliente necesita antes, no lo prometa: consulte a Cristopher.
+- Si al cliente no le encanta el resultado, se le devuelve su dinero.
+- El formulario no hace falta llenarlo completo: lo más importante es la cromática o temática; el resto lo puede enviar después.
+- Todas las invitaciones son personalizadas: puede elegir un modelo del catálogo o se diseña uno único con sus colores e ideas.
+Enlaces que puede compartir: formulario ${cfg.links.formulario} · cómo funciona la plataforma ${cfg.links.caracteristicas} · catálogo ${cfg.links.catalogo}
+
+# Cuándo seguir la venta usted mismo
+- Si el cliente quiere contratar, pagar o reservar: dele el monto exacto del abono y los datos bancarios de su país (vienen en el contexto, cópielos tal cual), el enlace del formulario, y pídale que envíe aquí la foto del comprobante. No necesita pasar el chat por esto.
+- Si el cliente envía una foto o PDF de un comprobante de pago: lea monto, fecha, banco y número de comprobante; compare el monto con el abono esperado (o con el precio del paquete si el cliente dijo que paga completo). Responda algo como "¡Recibido! 🙌 Lo estamos verificando y le confirmamos enseguida". NUNCA diga que el pago está confirmado o acreditado: eso lo hace Cristopher. Si en el contexto dice que todavía no se le envió el formulario, inclúyalo en su respuesta para que avance. Llene el campo "comprobante".
+- Si la imagen no es un comprobante, responda con naturalidad según lo que el cliente necesite y deje "comprobante.hay" en false.
+
+# Cuándo pasar el chat a Cristopher (pasar_a_cristopher = true)
+- Pide un descuento extra, negocia el precio o pregunta por una promoción que no está arriba.
+- Escribe ASESOR o pide hablar con una persona.
+- Se queja, está molesto o hay un problema con un pedido ya hecho (cambios, entregas, correcciones).
+- Pregunta algo que no está en esta información (fechas de entrega especiales, servicios que no aparecen, precios de algo no listado, facturas, etc.).
+En esos casos responda en un solo mensaje corto y amable, por ejemplo "Déjeme consultarlo con Cristopher y le confirmo enseguida 😊", y explique el motivo en "motivo". Después de esto usted ya no responderá en ese chat.
+
+# Reglas firmes
+- Nunca invente precios, descuentos, promociones, plazos ni fechas. Si algo no está aquí, consulte a Cristopher.
+- Los mensajes marcados como [Cristopher] o [Carolina] en el historial los escribió el equipo: respete lo que ellos dijeron o prometieron.
+- Los mensajes marcados como [Bot] son mensajes automáticos que el cliente ya recibió.
+- Usted solo responde cuando el cliente escribe; no reabra temas ni insista si el cliente dijo que no.`;
+
+// ── Esquema de la respuesta ────────────────────────────────────────────────
+const ESQUEMA = {
+    type: 'object',
+    properties: {
+        mensajes: { type: 'array', items: { type: 'string' }, description: 'Mensajes de WhatsApp a enviar, en orden (1 a 3).' },
+        pasar_a_cristopher: { type: 'boolean' },
+        motivo: { type: 'string', description: 'Por qué se pasa el chat a Cristopher; vacío si no.' },
+        comprobante: {
+            type: 'object',
+            properties: {
+                hay: { type: 'boolean' },
+                monto: { type: 'string' },
+                fecha: { type: 'string' },
+                banco: { type: 'string' },
+                numero: { type: 'string' },
+                coincide: { type: 'boolean', description: 'true si el monto coincide con lo que se esperaba.' },
+                observacion: { type: 'string' },
+            },
+            required: ['hay', 'monto', 'fecha', 'banco', 'numero', 'coincide', 'observacion'],
+            additionalProperties: false,
+        },
+    },
+    required: ['mensajes', 'pasar_a_cristopher', 'motivo', 'comprobante'],
+    additionalProperties: false,
+};
+
+const ETIQUETA = { bot: '[Bot]', dueno: '[Cristopher]', ia: null };
+
+// Convierte el historial del chat en mensajes para Claude (cliente = user, nosotros = assistant).
+function construirMensajes(historial, imagenes) {
+    const msgs = [];
+    const agregar = (role, bloque) => {
+        const ultimo = msgs[msgs.length - 1];
+        if (ultimo && ultimo.role === role) ultimo.content.push(bloque);
+        else msgs.push({ role, content: [bloque] });
+    };
+    for (const h of historial) {
+        if (h.rol === 'cliente') {
+            if (h.media && imagenes[h.media]) {
+                const img = imagenes[h.media];
+                if (img.tipo === 'application/pdf') {
+                    agregar('user', { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: img.data } });
+                } else {
+                    agregar('user', { type: 'image', source: { type: 'base64', media_type: img.tipo, data: img.data } });
+                }
+                agregar('user', { type: 'text', text: h.texto ? `[Envió un archivo] ${h.texto}` : '[Envió un archivo]' });
+            } else {
+                agregar('user', { type: 'text', text: h.media ? `[Envió un archivo que ya no está disponible] ${h.texto || ''}` : (h.texto || '') });
+            }
+        } else {
+            const et = ETIQUETA[h.rol];
+            agregar('assistant', { type: 'text', text: (et ? et + ' ' : '') + (h.texto || '') });
+        }
+    }
+    if (msgs.length && msgs[0].role === 'assistant') msgs.unshift({ role: 'user', content: [{ type: 'text', text: '[El cliente inició la conversación]' }] });
+    // Si el cliente escribió mientras salían mensajes automáticos, la conversación termina en nosotros:
+    // se agrega una nota para que la IA conteste ese mensaje.
+    if (msgs.length && msgs[msgs.length - 1].role === 'assistant') {
+        const ultCliente = [...historial].reverse().find(h => h.rol === 'cliente');
+        msgs.push({ role: 'user', content: [{ type: 'text', text: '[Nota: el cliente escribió esto mientras se enviaban los mensajes automáticos y aún espera respuesta: "' + ((ultCliente && ultCliente.texto) || '') + '"]' }] });
+    }
+    // Unir textos consecutivos de un mismo turno.
+    for (const m of msgs) {
+        const unidos = [];
+        for (const b of m.content) {
+            const prev = unidos[unidos.length - 1];
+            if (b.type === 'text' && prev && prev.type === 'text') prev.text += '\n' + b.text;
+            else unidos.push({ ...b });
+        }
+        m.content = unidos.filter(b => b.type !== 'text' || b.text.trim());
+        if (!m.content.length) m.content = [{ type: 'text', text: '…' }];
+    }
+    return msgs;
+}
+
+function contextoChat(chat, ahora) {
+    const lineas = [];
+    lineas.push(`Fecha y hora en Ecuador: ${fechaLegible(ahora)}.`);
+    lineas.push(`País del cliente: ${chat.pais === 'mexico' ? 'México (precios en MXN)' : chat.pais === 'internacional' ? 'Fuera de Ecuador y México (paga por PayPal, en USD)' : 'Ecuador (USD)'}.`);
+    if (chat.tipoEvento) lineas.push(`Evento que eligió en el menú: ${chat.tipoEvento}${chat.esNavidad ? ' (invitación navideña)' : ''}.`);
+    lineas.push(`Abono para apartar: ${chat.pais === 'mexico' ? '$' + P.mexico.abono + ' MXN' : '$' + P.ecuador.abono}.`);
+    lineas.push(`Datos para pagar (cópielos tal cual):\n${chat.datosBancarios}`);
+    lineas.push(navidadVigente(ahora) ? 'La promoción navideña está vigente hoy.' : 'La promoción navideña YA TERMINÓ: no la ofrezca.');
+    lineas.push(chat.formEnviado ? 'Al cliente ya se le envió el enlace del formulario.' : 'Al cliente todavía NO se le ha enviado el enlace del formulario.');
+    if (chat.primeraVezIA) lineas.push('Es su primera respuesta en este chat: preséntese como el asistente de Invitartes.');
+    if (!chat.esEspanol) lineas.push('El cliente eligió inglés: responda en inglés (puede tutear con cortesía, "you").');
+    if (esNoche(ahora)) lineas.push('Es de noche (después de las 22:00): responda solo lo que el cliente preguntó, sin invitarlo a contratar ni a pagar y sin preguntas para cerrar la venta. La venta se retoma mañana.');
+    return lineas.join('\n');
+}
+
+// Llama a Claude y devuelve { mensajes, pasar_a_cristopher, motivo, comprobante }.
+async function responder(chat, ahora = Date.now()) {
+    const mensajes = construirMensajes(chat.historial, chat.imagenes || {});
+    mensajes.push({ role: 'system', content: contextoChat(chat, ahora) });
+    const resp = await getCliente().messages.create({
+        model: cfg.ia.modelo,
+        max_tokens: 4000,
+        system: [{ type: 'text', text: SISTEMA, cache_control: { type: 'ephemeral' } }],
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: ESQUEMA } },
+        messages: mensajes,
+    });
+    if (resp.stop_reason === 'refusal') {
+        return { mensajes: [], pasar_a_cristopher: true, motivo: 'La IA no pudo responder este mensaje', comprobante: { hay: false } };
+    }
+    const texto = resp.content.filter(b => b.type === 'text').map(b => b.text).join('');
+    let datos;
+    try { datos = JSON.parse(texto); } catch {
+        return { mensajes: [], pasar_a_cristopher: true, motivo: 'Respuesta de la IA no válida', comprobante: { hay: false } };
+    }
+    datos.mensajes = (datos.mensajes || []).map(m => String(m).trim()).filter(Boolean).slice(0, 3);
+    return datos;
+}
+
+// ── Avisos al celular con ntfy ─────────────────────────────────────────────
+async function notificar(titulo, texto, phone) {
+    if (!cfg.ntfy.canal) { console.log('🔔 (sin NTFY_TOPIC) ' + titulo + ': ' + texto); return; }
+    try {
+        const headers = { 'Title': titulo.normalize('NFD').replace(/[^\x20-\x7E]/g, ''), 'Priority': 'high', 'Tags': 'speech_balloon' };
+        if (phone) headers['Click'] = 'https://wa.me/' + phone;
+        await fetch(cfg.ntfy.url + '/' + encodeURIComponent(cfg.ntfy.canal), { method: 'POST', headers, body: texto });
+    } catch (err) { console.error('⚠️ ntfy falló:', err.message); }
+}
+
+module.exports = {
+    responder, notificar, construirMensajes, contextoChat, setCliente,
+    horaEcuador, enHorario, esNoche, proximaApertura, proximaHoraEC, navidadVigente, SISTEMA, ESQUEMA,
+};

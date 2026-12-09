@@ -1,3 +1,39 @@
+# 🧠 v9: IA con Claude + datos persistentes
+
+## 1. Volumen persistente (hacer ANTES de publicar esta versión)
+Sin volumen, cada deploy borra la sesión de WhatsApp y el estado de los chats.
+1. Railway → servicio del bot → **Settings → Volumes → New Volume**.
+2. Mount path: **`/data`**
+3. Variables → agregar **`DATA_DIR=/data`**.
+
+La sesión queda en `/data/auth_info` y el estado de los chats en `/data/state.json`.
+La primera vez que arranque con el volumen hay que **escanear el QR una vez** (abrir el dominio de Railway). Después ya no se pierde en cada deploy.
+
+## 2. Variables de entorno
+| Variable | Valor | Para qué |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | su clave de console.anthropic.com | Sin ella la IA queda apagada y el bot funciona como antes |
+| `NTFY_TOPIC` | su canal secreto de ntfy | Avisos al celular |
+| `DATA_DIR` | `/data` | Carpeta del volumen |
+| `IA_ESPERA_MIN` | `3` | Minutos sin respuesta antes de que conteste la IA |
+| `IA_PAUSA_HORAS` | `12` | Horas que la IA se calla cuando usted escribe en un chat |
+| `IA_HORARIO` | `8-24` | Horario de la IA (hora de Ecuador) |
+| `IA_HORA_SOLO_RESPONDER` | `22` | Desde esta hora la IA solo responde, sin empujar la venta |
+| `NAVIDAD_HASTA` | `2026-12-20` | Último día de precios navideños |
+| `IA_ACTIVA` | `0` para apagarla | Interruptor de emergencia |
+
+Precios, políticas y datos bancarios están en `config.js` (los bancos también se pueden cambiar con `BANCO_ECUADOR`, `BANCO_MEXICO`, `BANCO_INTERNACIONAL`).
+Ponga un tope de gasto mensual en la consola de Anthropic.
+
+## 3. Probar sin WhatsApp
+```bash
+npm install
+node test/simulador.js                                  # IA simulada, no gasta
+ANTHROPIC_API_KEY=sk-... node test/simulador.js --real  # con Claude de verdad
+```
+
+---
+
 # 🚀 GUÍA RÁPIDA - DEPLOYMENT EN 5 MINUTOS
 
 ## Opción A: Railway (Recomendado - Más estable)
