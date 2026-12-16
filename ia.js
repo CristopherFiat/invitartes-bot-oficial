@@ -155,6 +155,12 @@ Si el contexto dice que es un MENSAJE DE VALOR, el cliente no contestó su pregu
 - Galería donde los invitados suben sus fotos y bandeja con mensajes de cariño.
 NO diga en este mensaje qué paquete incluye cada cosa ni dé precios: presente todo como lo que "puede tener". Cuando más adelante hable de paquetes, ahí sí aclare qué trae cada uno (lo completo es el Élite). Formato: una frase de entrada, luego cada beneficio en su propia línea empezando con un emoji y con la palabra clave en *negrita* (por ejemplo "📲 *Invitaciones ilimitadas*, las genera cuando quiera"), de 6 a 8 líneas cortas. Termine con una pregunta fácil (la fecha del evento si aún no la sabe, o si quiere ver un modelito).
 
+# Propuesta completa (no respondió al mensaje de valor)
+Si el contexto dice que es la PROPUESTA COMPLETA, el cliente tampoco respondió al mensaje de valor. Es el mensaje que lo tiene que enamorar de contratarnos, en máximo 2 mensajes de WhatsApp (no más, para que no se vea mucho texto):
+- Mensaje 1: 2 modelos de su tipo de evento que aún no haya recibido (los que más venden si hay datos), con una frase de que su invitación es *completamente personalizada*.
+- Mensaje 2: los paquetes en pocas líneas (uno por línea con emoji, nombre y precio en negrita), recomendando el *Élite* como el que trae todo lo que le contamos (invitaciones ilimitadas, confirmaciones en tiempo real, galería…). Luego destaque que *trabajamos con usted hasta que quede completamente satisfecho/a con el resultado final*. Después cómo empezar: "Para agendar empezamos con un *abonito de $10* y el resto lo cancela al entregar las invitaciones", con el enlace del formulario y aclarando que lo más importante es la cromática. Termine con "¿Tiene alguna pregunta? 😊".
+No ponga los datos bancarios completos aquí salvo que el cliente ya haya dicho que quiere contratar.
+
 # Campo recontactar
 Si el cliente pide que le escriban más adelante ("escríbame en dos meses", "en enero lo vemos", "después de mi viaje"), ponga recontactar.hay = true, la fecha en "fecha" (AAAA-MM-DD, calculada desde la fecha de hoy del contexto; si dice "en dos meses", hoy + 2 meses; si dice un mes sin día, el día 5 de ese mes) y en "motivo" qué dijo en pocas palabras. Respóndale que con gusto le escribe en esa fecha. Si no, recontactar.hay = false y los demás campos vacíos.
 
@@ -230,7 +236,7 @@ function construirMensajes(historial, imagenes, seguimientoDia) {
     // Si el cliente escribió mientras salían mensajes automáticos, la conversación termina en nosotros:
     // se agrega una nota para que la IA conteste ese mensaje.
     if (seguimientoDia) {
-        msgs.push({ role: 'user', content: [{ type: 'text', text: `[Nota interna, no la escribió el cliente: el cliente no ha respondido. ${seguimientoDia === 'valor' ? 'Escriba el mensaje de valor.' : 'Escriba el seguimiento del día ' + seguimientoDia + '.'}]` }] });
+        msgs.push({ role: 'user', content: [{ type: 'text', text: `[Nota interna, no la escribió el cliente: el cliente no ha respondido. ${seguimientoDia === 'valor' ? 'Escriba el mensaje de valor.' : seguimientoDia === 'propuesta' ? 'Escriba la propuesta completa.' : 'Escriba el seguimiento del día ' + seguimientoDia + '.'}]` }] });
     } else if (msgs.length && msgs[msgs.length - 1].role === 'assistant') {
         const ultCliente = [...historial].reverse().find(h => h.rol === 'cliente');
         msgs.push({ role: 'user', content: [{ type: 'text', text: '[Nota: el cliente escribió esto mientras se enviaban los mensajes automáticos y aún espera respuesta: "' + ((ultCliente && ultCliente.texto) || '') + '"]' }] });
@@ -263,7 +269,8 @@ function contextoChat(chat, ahora) {
     if (chat.primeraVezIA) lineas.push('Es su primera respuesta en este chat: salude de forma natural en nombre de Invitartes.');
     if (!chat.esEspanol) lineas.push('El cliente eligió inglés: responda en inglés (puede tutear con cortesía, "you").');
     if (chat.recontacto) lineas.push(`Seguimiento acordado: el cliente pidió que le escribiéramos hoy. Lo que dijo: ${chat.recontacto.motivo || '(sin detalle)'}.`);
-    if (chat.valor) lineas.push('Esto es un MENSAJE DE VALOR: el cliente no respondió su pregunta en 5 minutos y todavía no conoce los paquetes. Escriba un solo mensaje según la sección "Mensaje de valor".');
+    if (chat.propuesta) lineas.push('Esto es la PROPUESTA COMPLETA: el cliente no respondió al mensaje de valor. Escriba máximo 2 mensajes según la sección "Propuesta completa".');
+    else if (chat.valor) lineas.push('Esto es un MENSAJE DE VALOR: el cliente no respondió su pregunta en 5 minutos y todavía no conoce los paquetes. Escriba un solo mensaje según la sección "Mensaje de valor".');
     else if (chat.seguimientoDia) lineas.push(`Esto es un SEGUIMIENTO del día ${chat.seguimientoDia}: el cliente no ha escrito desde nuestra última respuesta. Escriba un solo mensaje según las reglas de seguimiento.`);
     if (chat.masVendidos) lineas.push(chat.masVendidos);
     if (esNoche(ahora)) lineas.push('Es de noche (después de las 22:00): responda solo lo que el cliente preguntó, sin invitarlo a contratar ni a pagar y sin preguntas para cerrar la venta. La venta se retoma mañana.');
@@ -289,7 +296,7 @@ async function responder(chat, ahora = Date.now()) {
     try { datos = JSON.parse(texto); } catch {
         return { mensajes: [], pasar_a_cristopher: !chat.seguimientoDia, motivo: 'Respuesta de la IA no válida', comprobante: { hay: false } };
     }
-    datos.mensajes = (datos.mensajes || []).map(m => String(m).trim()).filter(Boolean).slice(0, chat.seguimientoDia ? 1 : 3);
+    datos.mensajes = (datos.mensajes || []).map(m => String(m).trim()).filter(Boolean).slice(0, chat.propuesta ? 2 : chat.seguimientoDia ? 1 : 3);
     return datos;
 }
 

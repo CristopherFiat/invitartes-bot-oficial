@@ -65,6 +65,7 @@ if (!REAL) {
                 if (txt.includes('acordado con el cliente')) r = { ...r, mensajes: ['¡Hola! 😊 Quedamos en escribirle hoy, ¿cómo va la organización de su boda?'] };
                 if (txt.includes('mi graduación')) r = { ...r, mensajes: ['¡Hola! Le saluda Invitartes 😊 ¡Qué lindo, una graduación! ¿Para qué fecha es?'] };
                 if (txt.includes('mensaje de valor')) r = { ...r, mensajes: ['Le cuento todo lo que puede tener su invitación de XV ✨ ¿Le gustaría ver un modelito?'] };
+                if (txt.includes('propuesta completa')) r = { ...r, mensajes: ['Le comparto dos modelitos ✨', 'Paquetes… ¿Tiene alguna pregunta? 😊'] };
                 if (txt.includes('descuento')) r = { ...r, mensajes: ['Déjeme consultarlo con Cristopher y le confirmo enseguida 😊'], pasar_a_cristopher: true, motivo: 'Pide descuento extra' };
                 return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(r) }] };
             },
@@ -480,6 +481,14 @@ function fijarHoraEC(h, min = 0) {
         assert.strictEqual(de(VAL).length, nV + 1, 'sale el mensaje de valor');
         if (!REAL) assert(JSON.stringify(llamadasIA.at(-1).messages).includes('MENSAJE DE VALOR'), 'la IA sabe que es el mensaje de valor');
         assert(estado(VAL).valorEnviado && !estado(VAL).valorDue);
+        // Tampoco responde: propuesta completa en 2 mensajes
+        assert(estado(VAL).propuestaDue, 'se programa la propuesta completa');
+        const nP = de(VAL).length;
+        irA(estado(VAL).propuestaDue + 1000);
+        if (!ia.enHorario(Date.now()) || ia.esNoche(Date.now())) { await T.tickProgramador(); irA(estado(VAL).propuestaDue + 1000); }
+        await T.tickProgramador(); await esperar(100);
+        assert.strictEqual(de(VAL).length, nP + 2, 'propuesta completa en 2 mensajes');
+        assert(estado(VAL).propuestaEnviada && !estado(VAL).propuestaDue);
         // Solo una vez por chat
         await cliente(VAL, 'mmm');
         await pasanTresMinutos(VAL); await esperar(100);

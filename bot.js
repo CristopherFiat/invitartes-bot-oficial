@@ -210,7 +210,7 @@ function registrarHistorial(jid, rol, texto, extra) {
             if (!e.modelosEnviados[url]) e.modelosEnviados[url] = Date.now();
         }
     }
-    if (rol === 'cliente' || rol === 'dueno') { e.segIA = null; e.cierreFinal = null; e.valorDue = null; }
+    if (rol === 'cliente' || rol === 'dueno') { e.segIA = null; e.cierreFinal = null; e.valorDue = null; e.propuestaDue = null; }
     store.guardar();
 }
 async function enviar(jid, contenido, rol, textoHistorial, extra) {
@@ -1189,25 +1189,29 @@ async function enviarSeguimientoIA(userId, e, ahora) {
     finally { processingUsers.delete(userId); store.guardar(); }
 }
 const yaRecibioPaquetes = (e) => (e.historial || []).some(h => h.rol === 'bot' && (h.texto || '').includes('/caracteristicas/'));
-async function enviarValor(userId, e, ahora) {
-    e.valorDue = null;
-    e.valorEnviado = true;
+// tipo 'valor': 5 min sin responder la pregunta de la IA. tipo 'propuesta': tampoco respondió al de valor.
+async function enviarValor(userId, e, ahora, tipo = 'valor') {
+    if (tipo === 'valor') { e.valorDue = null; e.valorEnviado = true; }
+    else { e.propuestaDue = null; e.propuestaEnviada = true; }
     store.guardar();
     const phone = userId.replace('@s.whatsapp.net', '');
     const pais = paisDe(phone, e);
     processingUsers.set(userId, Date.now());
     try {
         const res = await ia.responder({
-            historial: e.historial || [], imagenes: {}, seguimientoDia: 'valor', valor: true,
+            historial: e.historial || [], imagenes: {}, seguimientoDia: tipo, valor: tipo === 'valor', propuesta: tipo === 'propuesta',
             pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
             formEnviado: !!e.formEnviado, primeraVezIA: false, esEspanol: e.esEspanol !== false,
             promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
         }, ahora);
-        for (const texto of res.mensajes.slice(0, 1)) {
+        let enviados = 0;
+        for (const texto of res.mensajes.slice(0, tipo === 'propuesta' ? 2 : 1)) {
             if ((e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) || e.pasadoACristopher) return;
-            await sendText(userId, texto, 'ia', { seguimiento: 'valor' });
-            console.log('💎 Mensaje de valor: ' + userId);
+            if (enviados++) await sleep(Math.min(1500 + texto.length * 25, 6000));
+            await sendText(userId, texto, 'ia', { seguimiento: tipo });
+            console.log((tipo === 'valor' ? '💎 Mensaje de valor: ' : '💍 Propuesta completa: ') + userId);
         }
+        if (tipo === 'valor' && enviados && !e.propuestaEnviada) e.propuestaDue = Date.now() + cfg.atencion.propuestaMin * 60 * 1000;
     } catch (err) { console.error('❌ Mensaje de valor:', err.message); }
     finally { processingUsers.delete(userId); store.guardar(); }
 }
@@ -1312,6 +1316,11 @@ async function tickProgramador() {
                 if (e.valorDue && ahora >= e.valorDue && !processingUsers.has(userId)) {
                     if (!iaDisponible(e, ahora) || ia.esNoche(ahora) || !ia.enHorario(ahora)) { e.valorDue = null; store.guardar(); }
                     else await enviarValor(userId, e, ahora);
+                }
+                if (e.propuestaDue && ahora >= e.propuestaDue && !processingUsers.has(userId)) {
+                    if (!iaDisponible(e, ahora) || e.sinSeguimientos) { e.propuestaDue = null; store.guardar(); }
+                    else if (ia.esNoche(ahora) || !ia.enHorario(ahora)) { e.propuestaDue = ia.proximaHoraEC(ahora, 10); store.guardar(); }
+                    else await enviarValor(userId, e, ahora, 'propuesta');
                 }
                 if (e.cierreFinal && ahora >= e.cierreFinal && !processingUsers.has(userId)) await enviarCierreFinal(userId, e);
                 if (e.segIA && ahora >= e.segIA.proximo && !processingUsers.has(userId)) {
