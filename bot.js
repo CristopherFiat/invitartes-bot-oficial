@@ -1075,6 +1075,7 @@ async function ejecutarIA(userId, e) {
             if (!e.atencionIA) e.atencionIA = { desde: (indiceInicioAtencion(historial)), inicio: Date.now() };
         }
         if (res.detener_seguimientos) e.sinSeguimientos = 'el cliente ya decidió (compró, dijo que no o pidió que no le escriban)';
+        if (res.recontactar && res.recontactar.hay) await agendarRecontacto(userId, e, res.recontactar);
         e.respondioPostSecuencia = true; // la IA respondió: no van los seguimientos programados
         const ultimoCliente = [...historial].reverse().find(h => h.rol === 'cliente');
         const c = res.comprobante || {};
@@ -1088,7 +1089,7 @@ async function ejecutarIA(userId, e) {
             await ia.notificar('Invitartes: comprobante recibido',
                 '📱 +' + phone + '\nMonto: ' + (c.monto || '?') + (c.coincide ? ' ✅ coincide' : ' ⚠️ NO coincide con lo esperado') +
                 '\nFecha: ' + (c.fecha || '?') + '\nBanco: ' + (c.banco || '?') + '\nN.º: ' + (c.numero || '?') +
-                (c.observacion ? '\nNota: ' + c.observacion : '') + '\n\nRevise su banco antes de confirmar.', phone);
+                (c.observacion ? '\nNota: ' + c.observacion : '') + '\n\n' + (c.coincide ? 'La IA le dijo que ya quedó agendado. Revise que el dinero haya llegado.' : 'La IA le dijo que lo están revisando. Confírmele usted.'), phone);
         }
         if (res.pasar_a_cristopher) {
             await pasarACristopher(userId, res.motivo || 'La IA necesita ayuda', 'Cliente: "' + ((ultimoCliente && ultimoCliente.texto) || '[archivo]').slice(0, 300) + '"');
@@ -1173,6 +1174,57 @@ async function enviarSeguimientoIA(userId, e, ahora) {
     } catch (err) { console.error('❌ Seguimiento IA:', err.message); }
     finally { processingUsers.delete(userId); store.guardar(); }
 }
+// El cliente pidió que le escribamos en una fecha: se agenda (correo con evento de calendario)
+// y ese día a las 10:00 llega un correo a Cristopher y la IA le escribe al cliente.
+async function agendarRecontacto(userId, e, r) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(r.fecha || '').trim());
+    if (!m) return;
+    const ts = Date.UTC(+m[1], +m[2] - 1, +m[3], 10) + 5 * 3600 * 1000; // 10:00 Ecuador
+    const ahora = Date.now();
+    if (!(ts > ahora) || ts - ahora > 400 * 24 * 3600 * 1000) return;
+    e.recontacto = { ts, fecha: m[0], motivo: String(r.motivo || '').slice(0, 300), creado: ahora };
+    e.segIA = null;
+    e.sinSeguimientos = 'pidió que le escribamos el ' + m[0];
+    store.guardar();
+    console.log('📅 Recontacto agendado ' + m[0] + ': ' + userId);
+    if (!cfg.resumen.email) return;
+    const phone = userId.replace('@s.whatsapp.net', '');
+    const quien = (e.nombre ? e.nombre + ' ' : '') + '(+' + phone + ')';
+    try {
+        await resumen.enviarEmail('Agendado: escribir a ' + quien + ' el ' + m[0],
+            resumen.textoRecontacto(quien, phone, e, true), [resumen.icsRecontacto(quien, phone, e.recontacto)]);
+    } catch (err) { console.error('❌ Correo de recontacto:', err.message); }
+}
+async function enviarRecontacto(userId, e, ahora) {
+    const rc = e.recontacto;
+    e.recontacto = null;
+    e.sinSeguimientos = null;
+    store.guardar();
+    const phone = userId.replace('@s.whatsapp.net', '');
+    const quien = (e.nombre ? e.nombre + ' ' : '') + '(+' + phone + ')';
+    const iaEscribe = iaDisponible(e, ahora) && !e.pasadoACristopher && !(e.iaPausadaHasta && e.iaPausadaHasta > ahora);
+    if (cfg.resumen.email) {
+        try { await resumen.enviarEmail('Hoy toca seguimiento: ' + quien, resumen.textoRecontacto(quien, phone, Object.assign({}, e, { recontacto: rc }), false, iaEscribe)); }
+        catch (err) { console.error('❌ Correo de recontacto:', err.message); }
+    }
+    await ia.notificar('Invitartes: hoy toca seguimiento', quien + (rc.motivo ? '\n' + rc.motivo : ''), phone);
+    if (!iaEscribe) return;
+    const pais = paisDe(phone, e);
+    processingUsers.set(userId, Date.now());
+    try {
+        const res = await ia.responder({
+            historial: e.historial || [], imagenes: {}, seguimientoDia: 'acordado con el cliente', recontacto: rc,
+            pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
+            formEnviado: !!e.formEnviado, primeraVezIA: false, esEspanol: e.esEspanol !== false,
+            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
+        }, ahora);
+        for (const texto of res.mensajes.slice(0, 1)) {
+            await sendText(userId, texto, 'ia', { seguimiento: 'acordado' });
+            console.log('📅 Seguimiento acordado enviado: ' + userId);
+        }
+    } catch (err) { console.error('❌ Seguimiento acordado:', err.message); }
+    finally { processingUsers.delete(userId); store.guardar(); }
+}
 async function enviarResumenNoche() {
     const ahora = Date.now();
     const { desde, hasta } = resumen.ventanaDia(ahora);
@@ -1202,6 +1254,9 @@ async function tickProgramador() {
                 if (e.atencionIA && !e.iaDue && !processingUsers.has(userId)) {
                     const ult = (e.historial || [])[e.historial.length - 1];
                     if (!ult || ahora - ult.ts >= cfg.atencion.cierreMin * 60 * 1000) await cerrarAtencion(userId, e, ahora);
+                }
+                if (e.recontacto && ahora >= e.recontacto.ts && !processingUsers.has(userId) && ia.enHorario(ahora) && !ia.esNoche(ahora)) {
+                    await enviarRecontacto(userId, e, ahora);
                 }
                 if (e.segIA && ahora >= e.segIA.proximo && !processingUsers.has(userId)) {
                     if (!iaDisponible(e, ahora) || e.sinSeguimientos) { e.segIA = null; store.guardar(); }

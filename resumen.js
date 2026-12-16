@@ -238,17 +238,52 @@ function ventana(ahora) {
 
 // Correo con Resend (API por HTTPS). Sin dominio propio, Resend solo deja enviar al correo de la cuenta,
 // que es justo el caso: el resumen va al correo de Cristopher.
-async function enviarEmail(asunto, texto) {
+async function enviarEmail(asunto, texto, adjuntos) {
     const r = cfg.resumen;
     if (!r.email) return false;
     if (!r.resendKey) { console.log('📧 (sin RESEND_API_KEY) no se envió el correo del resumen'); return false; }
     const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + r.resendKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: r.emailDe, to: r.email.split(',').map(x => x.trim()), subject: asunto, text: texto }),
+        body: JSON.stringify({ from: r.emailDe, to: r.email.split(',').map(x => x.trim()), subject: asunto, text: texto, ...(adjuntos && adjuntos.length ? { attachments: adjuntos } : {}) }),
     });
     if (!res.ok) throw new Error('Resend ' + res.status + ': ' + (await res.text()).slice(0, 200));
     return true;
+}
+// Seguimiento que el cliente pidió para una fecha: correo al agendarlo (con evento de calendario) y el mismo día.
+function enlaceCalendario(quien, phone, rc) {
+    const d = rc.fecha.replace(/-/g, '');
+    const fin = new Date(Date.UTC(+rc.fecha.slice(0, 4), +rc.fecha.slice(5, 7) - 1, +rc.fecha.slice(8, 10) + 1)).toISOString().slice(0, 10).replace(/-/g, '');
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Seguimiento Invitartes: ' + quien) +
+        '&dates=' + d + '/' + fin + '&details=' + encodeURIComponent((rc.motivo ? rc.motivo + '\n' : '') + 'WhatsApp: https://wa.me/' + phone);
+}
+function icsRecontacto(quien, phone, rc) {
+    const d = rc.fecha.replace(/-/g, '');
+    const fin = new Date(Date.UTC(+rc.fecha.slice(0, 4), +rc.fecha.slice(5, 7) - 1, +rc.fecha.slice(8, 10) + 1)).toISOString().slice(0, 10).replace(/-/g, '');
+    const esc = (t) => String(t).replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Invitartes//Bot//ES', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+        'UID:' + phone + '-' + d + '@invitartes', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
+        'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + fin,
+        'SUMMARY:' + esc('Seguimiento Invitartes: ' + quien),
+        'DESCRIPTION:' + esc((rc.motivo ? rc.motivo + '\n' : '') + 'WhatsApp: https://wa.me/' + phone),
+        'BEGIN:VALARM', 'TRIGGER:PT9H', 'ACTION:DISPLAY', 'DESCRIPTION:Seguimiento Invitartes', 'END:VALARM',
+        'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    return { filename: 'seguimiento-' + rc.fecha + '.ics', content: Buffer.from(ics).toString('base64') };
+}
+function textoRecontacto(quien, phone, e, alAgendar, iaEscribe) {
+    const rc = e.recontacto;
+    const L = [];
+    if (alAgendar) {
+        L.push(quien + ' pidió que le escribamos el ' + rc.fecha + '.', rc.motivo ? 'Lo que dijo: ' + rc.motivo : '', '',
+            'Ese día a las 10:00 le llega un correo y la IA le escribe al cliente (salvo que usted haya tomado el chat).',
+            'Hasta entonces no se le envían otros seguimientos.', '',
+            'Agregarlo a Google Calendar: ' + enlaceCalendario(quien, phone, rc), '(También va adjunto el evento .ics.)');
+    } else {
+        L.push('Hoy toca hacerle seguimiento a ' + quien + '.', rc.motivo ? 'Lo que dijo: ' + rc.motivo : '',
+            iaEscribe ? 'La IA le escribe ahora un mensaje para retomar. Si responde, la conversación sigue como siempre.' : 'La IA no le escribe porque usted atiende este chat: escríbale usted.');
+    }
+    L.push('WhatsApp: https://wa.me/' + phone, '', '──────────', 'Conversación:', transcripcion({ hist: (e.historial || []).slice(-20) }));
+    return L.filter((x, i) => x !== '' || i > 0).join('\n');
 }
 // El correo lleva el resumen y, debajo, el detalle por chat en un formato fijo (fácil de leer para otra IA).
 function textoEmail(texto, chats, desde, hasta) {
@@ -274,4 +309,4 @@ function tocaNoche(info, ahora) {
 // Ventana del día: desde la hora del resumen de la mañana (7:00) hasta ahora.
 function ventanaDia(ahora) { return { desde: marcaDeHoy(ahora), hasta: ahora }; }
 
-module.exports = { textoAtencion, tocaNoche, ventanaDia, marcaNoche, textoSeguimientos, enviarEmail, textoEmail, recolectar, textoBasico, generar, toca, ventana, diaEC, marcaDeHoy, SISTEMA };
+module.exports = { icsRecontacto, textoRecontacto, textoAtencion, tocaNoche, ventanaDia, marcaNoche, textoSeguimientos, enviarEmail, textoEmail, recolectar, textoBasico, generar, toca, ventana, diaEC, marcaDeHoy, SISTEMA };

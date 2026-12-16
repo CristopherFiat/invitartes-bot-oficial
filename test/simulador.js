@@ -58,9 +58,11 @@ if (!REAL) {
                 const tieneImagen = ultimo.content.some(b => b.type === 'image' || b.type === 'document');
                 const txt = ultimo.content.filter(b => b.type === 'text').map(b => b.text).join(' ').toLowerCase();
                 let r = { mensajes: ['Le saluda el asistente de Invitartes 😊 Con gusto le ayudo.'], pasar_a_cristopher: false, motivo: '', comprobante: { hay: false, monto: '', fecha: '', banco: '', numero: '', coincide: false, observacion: '' } };
-                if (tieneImagen) r = { ...r, mensajes: ['¡Recibido! 🙌 Lo estamos verificando y le confirmamos enseguida.'], comprobante: { hay: true, monto: '$10.00', fecha: '08/12/2026', banco: 'Banco Pichincha', numero: '123456', coincide: true, observacion: '' } };
+                if (tieneImagen) r = { ...r, mensajes: ['¡Recibido! 🙌 Ya quedó agendado su proyecto, muchas gracias por su confianza ✨'], comprobante: { hay: true, monto: '$10.00', fecha: '08/12/2026', banco: 'Banco Pichincha', numero: '123456', coincide: true, observacion: '' } };
                 if (txt.includes('ya contraté')) r = { ...r, mensajes: ['¡Gracias por avisarnos! Le deseamos un evento precioso 😊'], detener_seguimientos: true };
                 if (txt.includes('seguimiento del día')) r = { ...r, mensajes: ['¡Hola! 😊 ¿Pudo ver el ejemplo de boda que le compartimos?'] };
+                if (txt.includes('en dos meses')) r = { ...r, mensajes: ['¡Claro! Con gusto le escribo en dos meses 😊'], recontactar: { hay: true, fecha: new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10), motivo: 'Está de viaje; pidió que le escribamos en dos meses' } };
+                if (txt.includes('acordado con el cliente')) r = { ...r, mensajes: ['¡Hola! 😊 Quedamos en escribirle hoy, ¿cómo va la organización de su boda?'] };
                 if (txt.includes('descuento')) r = { ...r, mensajes: ['Déjeme consultarlo con Cristopher y le confirmo enseguida 😊'], pasar_a_cristopher: true, motivo: 'Pide descuento extra' };
                 return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(r) }] };
             },
@@ -220,9 +222,9 @@ function fijarHoraEC(h, min = 0) {
         assert(req.messages.some(m => m.role === 'user' && m.content.some(b => b.type === 'image')), 'la imagen llega a la IA');
     }
     const ultimos = de(PAGO).slice(-2).join('\n');
-    iaOk(ultimos.includes('verificando'), 'responde que lo está verificando');
+    iaOk(ultimos.includes('agendado'), 'monto correcto: responde que ya quedó agendado');
     iaOk(ultimos.includes('plataforma-administracion-eventos'), 'manda el formulario si no lo tenía');
-    ok('Comprobante: la IA lo lee, responde "lo estamos verificando", manda el formulario y avisa');
+    ok('Comprobante: la IA lo lee, responde "ya quedó agendado" si el monto coincide, manda el formulario y avisa');
     mostrar('Comprobante', PAGO, -4);
 
     // 5) México: precios en pesos y sin "$10"
@@ -409,6 +411,32 @@ function fijarHoraEC(h, min = 0) {
     console.log('Modelos registrados en chats de la prueba: ' + [...T.userStates.values()].map(e => Object.keys(e.modelosEnviados || {}).length).join(','));
     console.log('\n━━━ Ranking (ejemplo) ━━━\n' + modelos.textoRanking(chatsM));
     ok('Modelos por color/evento en la guía de la IA; ranking de los que consiguen ventas');
+
+    // 12) El cliente pide que le escribamos más adelante
+    const RC = '593987000012';
+    irA(R.marcaDeHoy(Date.now()) + 4 * 3600 * 1000);
+    await cliente(RC, 'Hola'); await cliente(RC, '2'); await esperar(200);
+    estado(RC).nombre = 'Andrea';
+    const nC3 = correos.length;
+    await cliente(RC, 'Ahorita estoy de viaje, mejor escríbame en dos meses');
+    await pasanTresMinutos(RC); await esperar(100);
+    const rcE = estado(RC).recontacto;
+    iaOk(rcE && rcE.ts - Date.now() > 59 * 86400000 && ia.horaEcuador(rcE.ts).h === 10, 'recontacto agendado a las 10:00 de ese día');
+    if (rcE) {
+        const ag = correos.slice(nC3).find(c => c.subject.startsWith('Agendado: escribir a Andrea'));
+        assert(ag && ag.text.includes('calendar.google.com') && ag.attachments && ag.attachments[0].filename.endsWith('.ics'), 'correo con enlace a Google Calendar y evento .ics');
+        console.log('\n━━━ Correo al agendar ━━━\nAsunto: ' + ag.subject + '\n' + ag.text.split('──────────')[0]);
+        irA(Date.now() + 31 * 60 * 1000);
+        await T.tickProgramador(); await esperar(100);
+        assert(!estado(RC).segIA, 'mientras tanto no hay seguimientos 1-3-7-30');
+        const nMsg = de(RC).length, nC4 = correos.length;
+        irA(rcE.ts + 60 * 1000);
+        await T.tickProgramador(); await esperar(100);
+        assert(correos.slice(nC4).some(c => c.subject.startsWith('Hoy toca seguimiento: Andrea')), 'correo el día acordado');
+        assert.strictEqual(de(RC).length, nMsg + 1, 'la IA le escribe ese día');
+        assert(!estado(RC).recontacto, 'no se repite');
+    }
+    ok('Si el cliente pide que le escribamos en X tiempo: correo con evento de calendario, y ese día correo + mensaje de la IA');
 
     console.log('\nTodas las pruebas pasaron' + (REAL ? ' (con Claude real)' : ' (IA simulada)') + '.');
     process.exit(0);

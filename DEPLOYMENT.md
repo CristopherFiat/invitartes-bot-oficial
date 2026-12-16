@@ -61,6 +61,11 @@ Ponga un tope de gasto mensual en la consola de Anthropic.
 - Si el cliente pide un color o estilo, la IA manda los modelos que se parecen; si no hay ninguno, manda el catálogo. Siempre recalca que la invitación es completamente personalizada (puede basarse en un modelo o en una imagen de referencia).
 - Cada vez que el bot o la IA mandan un modelo, queda anotado en el chat. Si después el cliente manda comprobante, cuenta como venta de ese modelo. La IA prefiere los que más ventas consiguen y el resumen del día (21:00) trae la tabla "ventas/envíos" por modelo.
 
+## Comprobantes y seguimientos acordados
+
+- Si el comprobante trae el monto correcto, la IA le dice al cliente que ya quedó agendado y a usted le llega el aviso para que revise que el dinero llegó. Si no coincide, le dice que lo están revisando.
+- Si el cliente pide que le escriban más adelante ("en dos meses", "en enero"), la IA anota la fecha. Le llega un correo con el enlace para agregarlo a Google Calendar (y el evento .ics adjunto). Ese día a las 10:00 le llega otro correo y la IA le escribe al cliente, salvo que usted haya tomado el chat. Mientras tanto no van los seguimientos 1-3-7-30.
+
 ## 3. Probar sin WhatsApp
 ```bash
 npm install

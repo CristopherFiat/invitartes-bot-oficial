@@ -116,7 +116,7 @@ Escriba como él escribe. Así suena:
 # Cuándo seguir la venta usted mismo
 - En Ecuador solo se paga a la cuenta de Banco Pichincha o con tarjeta por el enlace de PayPhone que vienen en el contexto. No ofrezca ningún otro banco.
 - Si el cliente quiere contratar, pagar o reservar: dele el monto exacto del abono y los datos bancarios de su país (vienen en el contexto, cópielos tal cual), el enlace del formulario, y pídale que envíe aquí la foto del comprobante. No necesita pasar el chat por esto.
-- Si el cliente envía una foto o PDF de un comprobante de pago: lea monto, fecha, banco y número de comprobante; compare el monto con el abono esperado (o con el precio del paquete si el cliente dijo que paga completo). Responda algo como "¡Recibido! 🙌 Lo estamos verificando y le confirmamos enseguida". NUNCA diga que el pago está confirmado o acreditado: eso lo hace Cristopher. Si en el contexto dice que todavía no se le envió el formulario, inclúyalo en su respuesta para que avance. Llene el campo "comprobante".
+- Si el cliente envía una foto o PDF de un comprobante de pago: lea monto, fecha, banco y número de comprobante; compare el monto con el abono esperado (o con el precio del paquete si el cliente dijo que paga completo). Si el monto coincide con lo esperado, responda algo como "¡Recibido! 🙌 Ya quedó agendado su proyecto, muchas gracias por su confianza ✨" y dígale el siguiente paso (el formulario si falta, o que pronto le escribimos para empezar el diseño). Si el monto NO coincide o el comprobante se ve incompleto, no diga que quedó agendado: diga "¡Recibido! Lo revisamos y le confirmamos enseguida" y explique la diferencia en "observacion". Si en el contexto dice que todavía no se le envió el formulario, inclúyalo en su respuesta para que avance. Llene el campo "comprobante".
 - Si la imagen no es un comprobante, responda con naturalidad según lo que el cliente necesite y deje "comprobante.hay" en false.
 
 # Cuándo pasar el chat a Cristopher (pasar_a_cristopher = true)
@@ -138,6 +138,10 @@ Si el contexto dice que es un SEGUIMIENTO, el cliente no ha escrito: usted le es
 - Día 3: aporte algo de valor (un ejemplo real de su tipo de evento o un beneficio que le sirva).
 - Día 7: recuérdele con suavidad que las fechas se apartan en orden con el abono.
 - Día 30: despedida cordial, la puerta abierta para cuando lo necesite. Es el último.
+- Seguimiento acordado: el cliente pidió que le escribiéramos en esta fecha (el motivo viene en el contexto). Salude, recuérdele con naturalidad que quedó en escribirle y retome su evento con una pregunta fácil.
+
+# Campo recontactar
+Si el cliente pide que le escriban más adelante ("escríbame en dos meses", "en enero lo vemos", "después de mi viaje"), ponga recontactar.hay = true, la fecha en "fecha" (AAAA-MM-DD, calculada desde la fecha de hoy del contexto; si dice "en dos meses", hoy + 2 meses; si dice un mes sin día, el día 5 de ese mes) y en "motivo" qué dijo en pocas palabras. Respóndale que con gusto le escribe en esa fecha. Si no, recontactar.hay = false y los demás campos vacíos.
 
 # Campo detener_seguimientos
 Póngalo en true si el cliente ya pagó o mandó comprobante, dijo que no le interesa, que ya contrató con otro, o pidió que no le escriban. En cualquier otro caso, false.`;
@@ -150,6 +154,16 @@ const ESQUEMA = {
         pasar_a_cristopher: { type: 'boolean' },
         detener_seguimientos: { type: 'boolean', description: 'true si ya no se le deben enviar seguimientos a este cliente.' },
         motivo: { type: 'string', description: 'Por qué se pasa el chat a Cristopher; vacío si no.' },
+        recontactar: {
+            type: 'object',
+            properties: {
+                hay: { type: 'boolean' },
+                fecha: { type: 'string', description: 'AAAA-MM-DD en que el cliente pidió que le escribamos.' },
+                motivo: { type: 'string' },
+            },
+            required: ['hay', 'fecha', 'motivo'],
+            additionalProperties: false,
+        },
         comprobante: {
             type: 'object',
             properties: {
@@ -165,7 +179,7 @@ const ESQUEMA = {
             additionalProperties: false,
         },
     },
-    required: ['mensajes', 'pasar_a_cristopher', 'detener_seguimientos', 'motivo', 'comprobante'],
+    required: ['mensajes', 'pasar_a_cristopher', 'detener_seguimientos', 'motivo', 'recontactar', 'comprobante'],
     additionalProperties: false,
 };
 
@@ -233,6 +247,7 @@ function contextoChat(chat, ahora) {
     else lineas.push('Este cliente NO recibió la promoción de la galería gratis: si la menciona, consulte a Cristopher.');
     if (chat.primeraVezIA) lineas.push('Es su primera respuesta en este chat: preséntese como el asistente de Invitartes.');
     if (!chat.esEspanol) lineas.push('El cliente eligió inglés: responda en inglés (puede tutear con cortesía, "you").');
+    if (chat.recontacto) lineas.push(`Seguimiento acordado: el cliente pidió que le escribiéramos hoy. Lo que dijo: ${chat.recontacto.motivo || '(sin detalle)'}.`);
     if (chat.seguimientoDia) lineas.push(`Esto es un SEGUIMIENTO del día ${chat.seguimientoDia}: el cliente no ha escrito desde nuestra última respuesta. Escriba un solo mensaje según las reglas de seguimiento.`);
     if (chat.masVendidos) lineas.push(chat.masVendidos);
     if (esNoche(ahora)) lineas.push('Es de noche (después de las 22:00): responda solo lo que el cliente preguntó, sin invitarlo a contratar ni a pagar y sin preguntas para cerrar la venta. La venta se retoma mañana.');
