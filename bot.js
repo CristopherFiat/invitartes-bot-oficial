@@ -1205,7 +1205,7 @@ async function enviarValor(userId, e, ahora, tipo = 'valor') {
             promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
         }, ahora);
         let enviados = 0;
-        for (const texto of res.mensajes.slice(0, tipo === 'propuesta' ? 2 : 1)) {
+        for (const texto of res.mensajes.slice(0, tipo === 'propuesta' ? 3 : 1)) {
             if ((e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) || e.pasadoACristopher) return;
             if (enviados++) await sleep(Math.min(1500 + texto.length * 25, 6000));
             await sendText(userId, texto, 'ia', { seguimiento: tipo });
