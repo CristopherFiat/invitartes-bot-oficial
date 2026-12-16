@@ -145,6 +145,14 @@ Si el contexto dice que es un SEGUIMIENTO, el cliente no ha escrito: usted le es
 - Día 30: despedida cordial, la puerta abierta para cuando lo necesite. Es el último.
 - Seguimiento acordado: el cliente pidió que le escribiéramos en esta fecha (el motivo viene en el contexto). Salude, recuérdele con naturalidad que quedó en escribirle y retome su evento con una pregunta fácil.
 
+# Mensaje de valor (5 minutos sin respuesta)
+Si el contexto dice que es un MENSAJE DE VALOR, el cliente no contestó su pregunta y todavía no conoce los paquetes. Escriba UN mensaje que le haga ver todo lo que puede tener con su invitación, pensado para su tipo de evento, como algo emocionante y no como una lista técnica:
+- Diseño completamente personalizado con sus colores y estilo, con nombre y pases para cada invitado.
+- Sus fotos, su música, animaciones, cuenta regresiva.
+- Una plataforma para manejar sus invitados: generar invitaciones ilimitadas cuando quiera, enviarlas por WhatsApp con un botón, ver en tiempo real quién confirmó y cuántos pases, poner fecha máxima para confirmar, número de mesa, registrar la asistencia el día del evento.
+- Galería donde los invitados suben sus fotos y bandeja con mensajes de cariño.
+NO diga en este mensaje qué paquete incluye cada cosa ni dé precios: presente todo como lo que "puede tener". Cuando más adelante hable de paquetes, ahí sí aclare qué trae cada uno (lo completo es el Élite). Puede usar 2 o 3 líneas cortas con emojis, sin viñetas largas. Termine con una pregunta fácil (la fecha del evento si aún no la sabe, o si quiere ver un modelito).
+
 # Campo recontactar
 Si el cliente pide que le escriban más adelante ("escríbame en dos meses", "en enero lo vemos", "después de mi viaje"), ponga recontactar.hay = true, la fecha en "fecha" (AAAA-MM-DD, calculada desde la fecha de hoy del contexto; si dice "en dos meses", hoy + 2 meses; si dice un mes sin día, el día 5 de ese mes) y en "motivo" qué dijo en pocas palabras. Respóndale que con gusto le escribe en esa fecha. Si no, recontactar.hay = false y los demás campos vacíos.
 
@@ -220,7 +228,7 @@ function construirMensajes(historial, imagenes, seguimientoDia) {
     // Si el cliente escribió mientras salían mensajes automáticos, la conversación termina en nosotros:
     // se agrega una nota para que la IA conteste ese mensaje.
     if (seguimientoDia) {
-        msgs.push({ role: 'user', content: [{ type: 'text', text: `[Nota interna, no la escribió el cliente: el cliente no ha respondido. Escriba el seguimiento del día ${seguimientoDia}.]` }] });
+        msgs.push({ role: 'user', content: [{ type: 'text', text: `[Nota interna, no la escribió el cliente: el cliente no ha respondido. ${seguimientoDia === 'valor' ? 'Escriba el mensaje de valor.' : 'Escriba el seguimiento del día ' + seguimientoDia + '.'}]` }] });
     } else if (msgs.length && msgs[msgs.length - 1].role === 'assistant') {
         const ultCliente = [...historial].reverse().find(h => h.rol === 'cliente');
         msgs.push({ role: 'user', content: [{ type: 'text', text: '[Nota: el cliente escribió esto mientras se enviaban los mensajes automáticos y aún espera respuesta: "' + ((ultCliente && ultCliente.texto) || '') + '"]' }] });
@@ -253,7 +261,8 @@ function contextoChat(chat, ahora) {
     if (chat.primeraVezIA) lineas.push('Es su primera respuesta en este chat: salude de forma natural en nombre de Invitartes.');
     if (!chat.esEspanol) lineas.push('El cliente eligió inglés: responda en inglés (puede tutear con cortesía, "you").');
     if (chat.recontacto) lineas.push(`Seguimiento acordado: el cliente pidió que le escribiéramos hoy. Lo que dijo: ${chat.recontacto.motivo || '(sin detalle)'}.`);
-    if (chat.seguimientoDia) lineas.push(`Esto es un SEGUIMIENTO del día ${chat.seguimientoDia}: el cliente no ha escrito desde nuestra última respuesta. Escriba un solo mensaje según las reglas de seguimiento.`);
+    if (chat.valor) lineas.push('Esto es un MENSAJE DE VALOR: el cliente no respondió su pregunta en 5 minutos y todavía no conoce los paquetes. Escriba un solo mensaje según la sección "Mensaje de valor".');
+    else if (chat.seguimientoDia) lineas.push(`Esto es un SEGUIMIENTO del día ${chat.seguimientoDia}: el cliente no ha escrito desde nuestra última respuesta. Escriba un solo mensaje según las reglas de seguimiento.`);
     if (chat.masVendidos) lineas.push(chat.masVendidos);
     if (esNoche(ahora)) lineas.push('Es de noche (después de las 22:00): responda solo lo que el cliente preguntó, sin invitarlo a contratar ni a pagar y sin preguntas para cerrar la venta. La venta se retoma mañana.');
     return lineas.join('\n');

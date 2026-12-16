@@ -63,6 +63,8 @@ if (!REAL) {
                 if (txt.includes('seguimiento del día')) r = { ...r, mensajes: ['¡Hola! 😊 ¿Pudo ver el ejemplo de boda que le compartimos?'] };
                 if (txt.includes('en dos meses')) r = { ...r, mensajes: ['¡Claro! Con gusto le escribo en dos meses 😊'], recontactar: { hay: true, fecha: new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10), motivo: 'Está de viaje; pidió que le escribamos en dos meses' } };
                 if (txt.includes('acordado con el cliente')) r = { ...r, mensajes: ['¡Hola! 😊 Quedamos en escribirle hoy, ¿cómo va la organización de su boda?'] };
+                if (txt.includes('para 15 años')) r = { ...r, mensajes: ['¡Hola! Le saluda Invitartes 😊 ¡Qué lindo, unos XV años! ¿Para qué fecha es la fiesta?'] };
+                if (txt.includes('mensaje de valor')) r = { ...r, mensajes: ['Le cuento todo lo que puede tener su invitación de XV ✨ ¿Le gustaría ver un modelito?'] };
                 if (txt.includes('descuento')) r = { ...r, mensajes: ['Déjeme consultarlo con Cristopher y le confirmo enseguida 😊'], pasar_a_cristopher: true, motivo: 'Pide descuento extra' };
                 return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(r) }] };
             },
@@ -463,6 +465,27 @@ function fijarHoraEC(h, min = 0) {
     if (!REAL) assert(reqFin.system.includes('Acuerdos') && reqFin.messages[0].content.includes('RESUMEN FINAL') && reqFin.messages[0].content.includes('Cuánto se demoran'), 'el resumen mira toda la conversación');
     console.log('\n━━━ Resumen final ━━━\nAsunto: ' + fin.subject + '\n' + fin.text.split('──────────')[0]);
     ok('Resumen final por correo cuando terminan los seguimientos sin respuesta');
+
+    // 14) Mensaje de valor a los 5 minutos sin respuesta
+    const VAL = '593987000014';
+    irA(R.marcaDeHoy(Date.now()) + 4 * 3600 * 1000);
+    await cliente(VAL, 'Hola'); await esperar(100);
+    await cliente(VAL, 'quiero invitaciones para 15 años');
+    await pasanTresMinutos(VAL); await esperar(100);
+    iaOk(estado(VAL).valorDue, 'la IA preguntó: se programa el mensaje de valor');
+    if (estado(VAL).valorDue) {
+        const nV = de(VAL).length;
+        irA(estado(VAL).valorDue + 1000);
+        await T.tickProgramador(); await esperar(100);
+        assert.strictEqual(de(VAL).length, nV + 1, 'sale el mensaje de valor');
+        if (!REAL) assert(JSON.stringify(llamadasIA.at(-1).messages).includes('MENSAJE DE VALOR'), 'la IA sabe que es el mensaje de valor');
+        assert(estado(VAL).valorEnviado && !estado(VAL).valorDue);
+        // Solo una vez por chat
+        await cliente(VAL, 'mmm');
+        await pasanTresMinutos(VAL); await esperar(100);
+        assert(!estado(VAL).valorDue, 'el mensaje de valor va una sola vez');
+    }
+    ok('Si el cliente no responde la pregunta de la IA en 5 min y no conoce los paquetes: mensaje de valor');
 
     console.log('\nTodas las pruebas pasaron' + (REAL ? ' (con Claude real)' : ' (IA simulada)') + '.');
     process.exit(0);

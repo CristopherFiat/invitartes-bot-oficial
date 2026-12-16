@@ -200,7 +200,7 @@ function registrarHistorial(jid, rol, texto, extra) {
             if (!e.modelosEnviados[url]) e.modelosEnviados[url] = Date.now();
         }
     }
-    if (rol === 'cliente' || rol === 'dueno') { e.segIA = null; e.cierreFinal = null; }
+    if (rol === 'cliente' || rol === 'dueno') { e.segIA = null; e.cierreFinal = null; e.valorDue = null; }
     store.guardar();
 }
 async function enviar(jid, contenido, rol, textoHistorial, extra) {
@@ -1071,6 +1071,9 @@ async function ejecutarIA(userId, e) {
         }
         try { await sock.sendPresenceUpdate('paused', userId); } catch {}
         if (res.mensajes.length) {
+            // Si la IA hizo una pregunta y el cliente aún no conoce los paquetes: a los 5 min sin respuesta, mensaje de valor.
+            const ultimoIA = res.mensajes[res.mensajes.length - 1];
+            if (!e.valorEnviado && ultimoIA.includes('?') && !yaRecibioPaquetes(e) && !res.pasar_a_cristopher) e.valorDue = Date.now() + cfg.atencion.valorMin * 60 * 1000;
             e.iaYaRespondio = true;
             if (!e.atencionIA) e.atencionIA = { desde: (indiceInicioAtencion(historial)), inicio: Date.now() };
         }
@@ -1175,6 +1178,29 @@ async function enviarSeguimientoIA(userId, e, ahora) {
     } catch (err) { console.error('❌ Seguimiento IA:', err.message); }
     finally { processingUsers.delete(userId); store.guardar(); }
 }
+const yaRecibioPaquetes = (e) => (e.historial || []).some(h => h.rol === 'bot' && (h.texto || '').includes('/caracteristicas/'));
+async function enviarValor(userId, e, ahora) {
+    e.valorDue = null;
+    e.valorEnviado = true;
+    store.guardar();
+    const phone = userId.replace('@s.whatsapp.net', '');
+    const pais = paisDe(phone, e);
+    processingUsers.set(userId, Date.now());
+    try {
+        const res = await ia.responder({
+            historial: e.historial || [], imagenes: {}, seguimientoDia: 'valor', valor: true,
+            pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
+            formEnviado: !!e.formEnviado, primeraVezIA: false, esEspanol: e.esEspanol !== false,
+            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
+        }, ahora);
+        for (const texto of res.mensajes.slice(0, 1)) {
+            if ((e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) || e.pasadoACristopher) return;
+            await sendText(userId, texto, 'ia', { seguimiento: 'valor' });
+            console.log('💎 Mensaje de valor: ' + userId);
+        }
+    } catch (err) { console.error('❌ Mensaje de valor:', err.message); }
+    finally { processingUsers.delete(userId); store.guardar(); }
+}
 // Se enviaron todos los seguimientos y el cliente no respondió: último correo con en qué quedó.
 async function enviarCierreFinal(userId, e) {
     e.cierreFinal = null;
@@ -1272,6 +1298,10 @@ async function tickProgramador() {
                 }
                 if (e.recontacto && ahora >= e.recontacto.ts && !processingUsers.has(userId) && ia.enHorario(ahora) && !ia.esNoche(ahora)) {
                     await enviarRecontacto(userId, e, ahora);
+                }
+                if (e.valorDue && ahora >= e.valorDue && !processingUsers.has(userId)) {
+                    if (!iaDisponible(e, ahora) || ia.esNoche(ahora) || !ia.enHorario(ahora)) { e.valorDue = null; store.guardar(); }
+                    else await enviarValor(userId, e, ahora);
                 }
                 if (e.cierreFinal && ahora >= e.cierreFinal && !processingUsers.has(userId)) await enviarCierreFinal(userId, e);
                 if (e.segIA && ahora >= e.segIA.proximo && !processingUsers.has(userId)) {

@@ -48,6 +48,7 @@ module.exports = {
     // Cuando la IA atiende un chat: correo al terminar y seguimientos propios.
     atencion: {
         cierreMin: num(process.env.ATENCION_CIERRE_MIN, 60),  // minutos sin mensajes para dar por terminada la atención
+        valorMin: num(process.env.IA_VALOR_MIN, 5),         // minutos sin respuesta a una pregunta de la IA para mandar el mensaje de valor
         diasCierreFinal: num(process.env.ATENCION_DIAS_CIERRE_FINAL, 3), // días tras el último seguimiento sin respuesta para el resumen final
         seguimientoDias: (process.env.IA_SEGUIMIENTO_DIAS || '1,3,7,30').split(',').map(Number).filter(n => n > 0),
         horaSeguimiento: [9, 20],                              // los seguimientos salen entre 9:00 y 20:00 (Ecuador)
