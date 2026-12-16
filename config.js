@@ -42,6 +42,11 @@ module.exports = {
         emailDe: process.env.RESUMEN_EMAIL_DE || 'Bot Invitartes <onboarding@resend.dev>',
     },
 
+    ventas: {
+        // Máximo de reservas por mes que la IA puede mencionar como urgencia. 0: dice "número limitado" sin cifra.
+        reservasPorMes: num(process.env.RESERVAS_POR_MES, 0),
+    },
+
     ntfy: {
         url: (process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/$/, ''),
         canal: process.env.NTFY_TOPIC || '',
