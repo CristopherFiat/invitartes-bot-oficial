@@ -55,6 +55,12 @@ Cada día a las **7:00 (Ecuador)** el bot le manda un resumen de lo que pasó de
 Precios, políticas y datos bancarios están en `config.js` (los bancos también se pueden cambiar con `BANCO_ECUADOR`, `BANCO_MEXICO`, `BANCO_INTERNACIONAL`).
 Ponga un tope de gasto mensual en la consola de Anthropic.
 
+## Modelos por color y los que más venden
+
+- Los modelos que la IA puede enviar están en `modelos.js`, con tipo de evento y colores. Para agregar o quitar uno, edite esa lista.
+- Si el cliente pide un color o estilo, la IA manda los modelos que se parecen; si no hay ninguno, manda el catálogo. Siempre recalca que la invitación es completamente personalizada (puede basarse en un modelo o en una imagen de referencia).
+- Cada vez que el bot o la IA mandan un modelo, queda anotado en el chat. Si después el cliente manda comprobante, cuenta como venta de ese modelo. La IA prefiere los que más ventas consiguen y el resumen del día (21:00) trae la tabla "ventas/envíos" por modelo.
+
 ## 3. Probar sin WhatsApp
 ```bash
 npm install

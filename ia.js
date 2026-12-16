@@ -1,6 +1,7 @@
 // IA de Invitartes: responde a los clientes con Claude cuando nadie contestó a tiempo.
 const Anthropic = require('@anthropic-ai/sdk');
 const cfg = require('./config');
+const modelos = require('./modelos');
 
 let cliente = null;
 function getCliente() {
@@ -44,14 +45,14 @@ function fechaLegible(ts) {
 }
 
 // ── Instrucciones fijas (no cambian entre chats: se cachean) ───────────────
-const EJEMPLOS_REALES = `Ejemplos reales que puede compartir (el cliente ya recibió algunos en los mensajes del bot: revise el historial y no repita):
-- Boda: https://invitartes.com/invitacion-a-la-boda-de-juan-pablo-y-adriana/ · https://invitarts.com/boda-hugo-nickole-una-celebracion-unica-muestras/ · https://invitarts.com/boda-liz-jose-una-celebracion-unica-muestra/ · https://invitarts.com/boda-de-camila-martin/ · https://invitarts.com/boda-cristina-josue-una-celebracion-unica/ · https://invitartes.com/daniel-alexandra-nuestra-boda-muestra/ · https://invitartes.com/invitacion-a-la-boda-de-israel-y-genesis/
-- Boda sencilla (Essential): https://invitartes.com/invitacion-a-la-boda-de-javier-ivette/
-- XV años: https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-oficial/ · https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/ · https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/ · https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/ · https://invitartes.com/erase-una-vez-mis-xv-anos-sheyla-muestra/ · https://invitartes.com/invitacion-xv-anos-lia-haro/
-- Bautizo: https://invitartes.com/mi-bautizo-sol-isabella-muestra/
-- Revelación de género / infantil: https://invitarts.com/revelacion-de-genero-una-celebracion-unica/
-- Save the date: https://invitarts.com/save-the-date-johanna-fernando/ · https://invitarts.com/cristina-josue-save-the-date/
-- Catálogo completo: ${cfg.links.catalogo}`;
+const EJEMPLOS_REALES = `Modelos que puede enviar, por tipo de evento y colores (el cliente ya recibió algunos en los mensajes del bot: revise el historial y no repita):
+${modelos.textoGuia(cfg.links.catalogo)}
+Cómo usarlos:
+- Si el cliente pide un color o estilo (verde, rojo, negro con dorado, rosado, azul, rústico, playa…), mande el o los modelos de ese tipo de evento que más se parezcan, máximo 3. Si no hay de ese tipo de evento, puede mandar uno de otro evento con esos colores aclarando que es solo de referencia.
+- Si lo que pide no se parece a ninguno (otro tipo de evento o un estilo que no está aquí), dígale que le comparte el catálogo y mande ${cfg.links.catalogo}
+- Siempre destaque que su invitación es *completamente personalizada*, de principio a fin: podemos guiarnos en alguno de estos modelos, pero sobre todo creamos su invitación con los colores que necesite, o si gusta nos manda una imagen de referencia y trabajamos en ese concepto.
+- No invente colores ni detalles de un modelo que no estén aquí.
+- Si pregunta cómo empezar: "Empezamos con un abonito de $${cfg.precios.ecuador.abono} y el resto se cancela al entregar las invitaciones".`;
 const P = cfg.precios;
 const SISTEMA = `Usted es el asistente virtual de *Invitartes*, un negocio de invitaciones digitales de Loja, Ecuador, que atiende por WhatsApp. El dueño es Cristopher; Carolina también atiende. Usted responde cuando el equipo no alcanzó a contestar.
 
@@ -233,6 +234,7 @@ function contextoChat(chat, ahora) {
     if (chat.primeraVezIA) lineas.push('Es su primera respuesta en este chat: preséntese como el asistente de Invitartes.');
     if (!chat.esEspanol) lineas.push('El cliente eligió inglés: responda en inglés (puede tutear con cortesía, "you").');
     if (chat.seguimientoDia) lineas.push(`Esto es un SEGUIMIENTO del día ${chat.seguimientoDia}: el cliente no ha escrito desde nuestra última respuesta. Escriba un solo mensaje según las reglas de seguimiento.`);
+    if (chat.masVendidos) lineas.push(chat.masVendidos);
     if (esNoche(ahora)) lineas.push('Es de noche (después de las 22:00): responda solo lo que el cliente preguntó, sin invitarlo a contratar ni a pagar y sin preguntas para cerrar la venta. La venta se retoma mañana.');
     return lineas.join('\n');
 }

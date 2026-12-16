@@ -7,6 +7,7 @@ const path = require('path');
 const cfg = require('./config');
 const store = require('./store');
 const resumen = require('./resumen');
+const modelos = require('./modelos');
 const ia = require('./ia');
 
 const app = express();
@@ -192,6 +193,13 @@ function registrarHistorial(jid, rol, texto, extra) {
     const max = cfg.ia.maxHistorial;
     if (e.historial.length > max) e.historial.splice(0, e.historial.length - max);
     if (rol !== 'cliente' && texto && texto.includes(FORM)) e.formEnviado = true;
+    if (rol !== 'cliente' && texto) {
+        // Qué modelos del catálogo recibió este cliente (para saber cuáles venden).
+        for (const url of modelos.modelosEnTexto(texto)) {
+            if (!e.modelosEnviados) e.modelosEnviados = {};
+            if (!e.modelosEnviados[url]) e.modelosEnviados[url] = Date.now();
+        }
+    }
     if (rol === 'cliente' || rol === 'dueno') e.segIA = null;
     store.guardar();
 }
@@ -1051,7 +1059,7 @@ async function ejecutarIA(userId, e) {
             historial, imagenes: cargarMediaPendiente(historial),
             pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
             formEnviado: !!e.formEnviado, primeraVezIA: !e.iaYaRespondio, esEspanol: e.esEspanol !== false,
-            promo7d: e.promo7d || null,
+            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
         });
         // Si el dueño escribió mientras la IA pensaba, la IA no envía nada.
         if (e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) return;
@@ -1152,7 +1160,7 @@ async function enviarSeguimientoIA(userId, e, ahora) {
             historial: e.historial || [], imagenes: {}, seguimientoDia: dia,
             pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
             formEnviado: !!e.formEnviado, primeraVezIA: false, esEspanol: e.esEspanol !== false,
-            promo7d: e.promo7d || null,
+            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
         }, ahora);
         if (res.detener_seguimientos) { e.segIA = null; e.sinSeguimientos = 'la IA vio que el cliente ya decidió'; }
         else {
@@ -1171,7 +1179,7 @@ async function enviarResumenNoche() {
     const usarIA = cfg.ia.activa && !!(process.env.ANTHROPIC_API_KEY || ia.__clientePrueba);
     const { texto, chats } = await resumen.generar(userStates, desde, hasta, usarIA, true);
     await resumen.enviarEmail('Invitartes · Resumen del día ' + resumen.diaEC(ahora) + ': ' + chats.length + (chats.length === 1 ? ' persona escribió' : ' personas escribieron'),
-        resumen.textoEmail(texto, chats, desde, hasta));
+        resumen.textoEmail(texto, chats, desde, hasta) + (modelos.textoRanking(userStates) ? '\n\n' + modelos.textoRanking(userStates) : ''));
     console.log('📋 Resumen del día por correo: ' + chats.length + ' chats');
 }
 

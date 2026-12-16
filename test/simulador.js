@@ -387,6 +387,29 @@ function fijarHoraEC(h, min = 0) {
     assert(guardado.resumen && guardado.resumen.ultimoDia, 'recuerda el día del último resumen');
     ok('Estado guardado en disco (sobrevive a deploys)');
 
+    // 11) Modelos por color y ranking de ventas
+    const modelos = require('../modelos');
+    const VERDE = 'https://invitarts.com/boda-cristina-josue-una-celebracion-unica/';
+    const NEGRO = 'https://invitarts.com/boda-dennis-edith-una-celebracion-unica-oficial/';
+    assert.deepStrictEqual(modelos.modelosEnTexto('Mire este: invitarts.com/x y ' + VERDE.replace('https://', 'https://www.') + '?utm=1'), [VERDE], 'reconoce el enlace aunque cambie un poco');
+    const guia = modelos.textoGuia('https://invitartes.com/catalogo/');
+    assert(guia.includes('verde salvia y dorado') && guia.includes(VERDE) && guia.includes('Bautizo de niña'), 'la guía tiene colores y tipo de evento');
+    const t0 = Date.now();
+    const chatsM = new Map([
+        ['a', { modelosEnviados: { [VERDE]: t0, [NEGRO]: t0 }, comprobantes: [{ ts: t0 + 1000 }] }],
+        ['b', { modelosEnviados: { [VERDE]: t0 }, comprobantes: [{ ts: t0 + 1000 }] }],
+        ['c', { historial: [{ rol: 'ia', texto: 'Le comparto ' + NEGRO, ts: t0 }] }],
+        ['d', { modelosEnviados: { [NEGRO]: t0 + 5000 }, comprobantes: [{ ts: t0 }] }],
+    ]);
+    const rk = modelos.ranking(chatsM);
+    assert(rk[0].url === VERDE && rk[0].ventas === 2 && rk[0].envios === 2, 'el verde vendió 2 de 2');
+    const negro = rk.find(s => s.url === NEGRO);
+    assert(negro.ventas === 1 && negro.envios === 3, 'el comprobante anterior al envío no cuenta como venta del modelo');
+    assert(modelos.textoMasVendidos(chatsM).startsWith('Modelos que más ventas') && modelos.textoMasVendidos(new Map()) === '');
+    console.log('Modelos registrados en chats de la prueba: ' + [...T.userStates.values()].map(e => Object.keys(e.modelosEnviados || {}).length).join(','));
+    console.log('\n━━━ Ranking (ejemplo) ━━━\n' + modelos.textoRanking(chatsM));
+    ok('Modelos por color/evento en la guía de la IA; ranking de los que consiguen ventas');
+
     console.log('\nTodas las pruebas pasaron' + (REAL ? ' (con Claude real)' : ' (IA simulada)') + '.');
     process.exit(0);
 })().catch(err => { console.error('\n❌ FALLÓ:', err.message); console.error(err.stack); process.exit(1); });
