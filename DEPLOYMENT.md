@@ -15,7 +15,7 @@ La primera vez que arranque con el volumen hay que **escanear el QR una vez** (a
 | `ANTHROPIC_API_KEY` | su clave de console.anthropic.com | Sin ella la IA queda apagada y el bot funciona como antes |
 | `NTFY_TOPIC` | su canal secreto de ntfy | Avisos al celular |
 | `DATA_DIR` | `/data` | Carpeta del volumen |
-| `IA_ESPERA_MIN` | `3` | Minutos sin respuesta antes de que conteste la IA |
+| `IA_ESPERA_MIN` | `1` | Minutos sin respuesta antes de que conteste la IA |
 | `IA_PAUSA_HORAS` | `12` | Horas que la IA se calla cuando usted escribe en un chat |
 | `IA_HORARIO` | `8-24` | Horario de la IA (hora de Ecuador) |
 | `IA_HORA_SOLO_RESPONDER` | `22` | Desde esta hora la IA solo responde, sin empujar la venta |
@@ -24,7 +24,7 @@ La primera vez que arranque con el volumen hay que **escanear el QR una vez** (a
 | `IA_ACTIVA` | `0` para apagarla | Interruptor de emergencia |
 
 ## Cómo atiende la IA (v10)
-- El bot tradicional corre primero (menú, paquetes, ejemplos). Si el cliente escribe algo que **no es una opción del menú**, lo atiende la IA a los 3 minutos; si después escribe un número, el menú sigue funcionando.
+- El bot tradicional corre primero (menú, paquetes, ejemplos). Si el cliente escribe algo que **no es una opción del menú**, lo atiende la IA al minuto (cada mensaje nuevo del cliente reinicia ese minuto, para contestar todo junto); si después escribe un número, el menú sigue funcionando.
 - Si usted escribe en el chat, la IA se calla y **no hace seguimientos** en ese chat.
 - **Correo al terminar cada atención:** cuando pasa 1 hora sin mensajes después de que la IA atendió, le llega un correo con cliente, evento, lo que quería, paquete y presupuesto, objeciones, acuerdos, en qué quedó, probabilidad de compra, próximo paso, los seguimientos programados y la conversación. Si el cliente vuelve a escribir (por ejemplo, al responder un seguimiento), al terminar esa nueva conversación llega otro correo.
 - **Mensaje de valor:** si la IA le hace una pregunta a un cliente que todavía no recibió los paquetes y no contesta en 5 minutos (`IA_VALOR_MIN`), le manda una sola vez un mensaje con todo lo que puede tener su invitación (sin precios ni decir qué paquete lo incluye).
@@ -69,6 +69,13 @@ Ponga un tope de gasto mensual en la consola de Anthropic.
 
 - Si el comprobante trae el monto correcto, la IA le dice al cliente que ya quedó agendado y a usted le llega el aviso para que revise que el dinero llegó. Si no coincide, le dice que lo están revisando.
 - Si el cliente pide que le escriban más adelante ("en dos meses", "en enero"), la IA anota la fecha. Le llega un correo con el enlace para agregarlo a Google Calendar (y el evento .ics adjunto). Ese día a las 10:00 le llega otro correo y la IA le escribe al cliente, salvo que usted haya tomado el chat. Mientras tanto no van los seguimientos 1-3-7-30.
+
+## Clientes que ya escribían antes
+
+Cuando escribe alguien que el bot no conoce, primero le pide a WhatsApp los últimos 50 mensajes de ese chat (espera hasta 6 segundos, `HISTORIAL_PREVIO_SEG`).
+- Si ya había conversación: no le manda el menú, guarda esa conversación como contexto para la IA y le avisa a usted. Si usted le escribió en las últimas 12 horas, la IA no responde.
+- Si no había nada, WhatsApp no responde o hay cualquier error: es un cliente nuevo y recibe el flujo normal.
+- Para apagarlo: `HISTORIAL_PREVIO=no`.
 
 ## 3. Probar sin WhatsApp
 ```bash

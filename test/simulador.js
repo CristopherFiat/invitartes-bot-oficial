@@ -503,6 +503,40 @@ function fijarHoraEC(h, min = 0) {
     assert(estado(KW).paso !== 'bienvenida' && estado(KW).tipoEvento === 'xv', 'el bot entiende "15 años" como la opción 1');
     ok('El menú entiende "15 años", "XV" o "boda" escritos con palabras');
 
+    // 16) Clientes antiguos: se pide el historial a WhatsApp; si falla o no hay, flujo normal de cliente nuevo
+    const cfgB = require('../config');
+    cfgB.historialPrevio.esperaSeg = 0.3;
+    irA(R.marcaDeHoy(Date.now()) + 4 * 3600 * 1000);
+    // a) WhatsApp no devuelve nada: cliente nuevo normal (menú de bienvenida)
+    fakeSock.fetchMessageHistory = async () => 'id';
+    const NUEVO = '593987000016';
+    await cliente(NUEVO, 'Hola'); await esperar(500);
+    assert(estado(NUEVO) && !estado(NUEVO).clienteAntiguo && de(NUEVO).some(t => t.includes('Bienvenido')), 'sin historial: recibe el menú como siempre');
+    // b) La petición falla: cliente nuevo normal
+    fakeSock.fetchMessageHistory = async () => { throw new Error('sin conexión'); };
+    const NUEVO2 = '593987000017';
+    await cliente(NUEVO2, 'Hola'); await esperar(100);
+    assert(de(NUEVO2).some(t => t.includes('Bienvenido')), 'si falla la petición: recibe el menú como siempre');
+    // c) Ya había conversación: sin menú, con contexto para la IA
+    const ANT = '593987000018', jidAnt = ANT + '@s.whatsapp.net';
+    const hace = (dias) => Math.floor(Date.now() / 1000) - dias * 86400;
+    fakeSock.fetchMessageHistory = async (cant, key) => {
+        setTimeout(() => T.alRecibirHistorial({ syncType: 4, messages: [
+            { key: { remoteJid: jidAnt, fromMe: false, id: 'H1' }, messageTimestamp: hace(20), message: { conversation: 'Hola, quisiera invitaciones para mi boda del 20 de febrero' } },
+            { key: { remoteJid: jidAnt, fromMe: true, id: 'H2' }, messageTimestamp: hace(20), message: { conversation: 'Claro, le recomiendo el Élite' } },
+            { key: { remoteJid: jidAnt, fromMe: false, id: key.id }, messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: 'Hola de nuevo' } },
+        ] }), 20);
+        return 'id';
+    };
+    await cliente(ANT, 'Hola de nuevo, ¿sigue en pie el precio?'); await esperar(2000);
+    const eA = estado(ANT);
+    assert(eA && eA.clienteAntiguo, 'se reconoce como cliente antiguo');
+    assert(!de(ANT).some(t => t.includes('Bienvenido')), 'al cliente antiguo no se le manda el menú');
+    assert(eA.historial[0].texto.includes('boda del 20 de febrero') && eA.historial.at(-1).texto.includes('sigue en pie'), 'la conversación previa queda como contexto');
+    iaOk(eA.iaDue, 'la IA le responde si usted no lo hace');
+    delete fakeSock.fetchMessageHistory;
+    ok('Clientes antiguos: sin menú y con contexto; si WhatsApp no da historial o falla, flujo normal de cliente nuevo');
+
     console.log('\nTodas las pruebas pasaron' + (REAL ? ' (con Claude real)' : ' (IA simulada)') + '.');
     process.exit(0);
 })().catch(err => { console.error('\n❌ FALLÓ:', err.message); console.error(err.stack); process.exit(1); });

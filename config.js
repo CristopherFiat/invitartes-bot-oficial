@@ -19,7 +19,7 @@ module.exports = {
     ia: {
         activa: process.env.IA_ACTIVA !== '0',
         modelo: process.env.IA_MODELO || 'claude-haiku-5-5',
-        esperaMin: num(process.env.IA_ESPERA_MIN, 3),          // minutos sin respuesta antes de que conteste la IA
+        esperaMin: num(process.env.IA_ESPERA_MIN, 1),          // minutos sin respuesta antes de que conteste la IA
         pausaDuenoHoras: num(process.env.IA_PAUSA_HORAS, 12),  // horas que la IA se calla cuando usted escribe
         horaInicio: horaIni,                                   // 8
         horaFin: isNaN(horaFin) ? 24 : horaFin,                // 24 = medianoche
@@ -45,6 +45,12 @@ module.exports = {
         minutoNoche: Number((process.env.RESUMEN_NOCHE_HORA || '21:00').split(':')[1] || 0),
     },
 
+    // Clientes que ya escribían antes de que el bot guardara historial: se pide a WhatsApp su historial.
+    historialPrevio: {
+        activo: process.env.HISTORIAL_PREVIO !== 'no',
+        esperaSeg: num(process.env.HISTORIAL_PREVIO_SEG, 6),   // segundos máximos esperando a WhatsApp
+        cantidad: 50,
+    },
     // Cuando la IA atiende un chat: correo al terminar y seguimientos propios.
     atencion: {
         cierreMin: num(process.env.ATENCION_CIERRE_MIN, 60),  // minutos sin mensajes para dar por terminada la atención
