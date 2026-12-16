@@ -123,6 +123,16 @@ function normalizarNumero(text) {
     const mapa = { 'uno':'1','one':'1','dos':'2','two':'2','tres':'3','three':'3','cuatro':'4','four':'4','cinco':'5','five':'5' };
     return mapa[t] || t;
 }
+// En el menú de bienvenida: "quiero invitaciones para 15 años" o "info de boda" cuentan como la opción.
+function opcionDeTexto(text) {
+    const t = (text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (t.length > 160) return null;
+    const xv = /\b(xv|15 anos|quince|quinceanera|quinceaneras|mis 15)\b/.test(t);
+    const boda = /\b(boda|bodas|matrimonio|casamos|casarnos|nos casamos)\b/.test(t);
+    if (xv && !boda) return 'xv';
+    if (boda && !xv) return 'boda';
+    return null;
+}
 function getSaludoEcuador() {
     const nowEC = new Date(Date.now() - 5 * 60 * 60 * 1000);
     const hora = nowEC.getUTCHours();
@@ -1661,10 +1671,11 @@ async function manejarUpsert({ messages, type }) {
                 }
                 if (estado.paso === 'bienvenida') {
                     const opciones = { '1': 'xv', '2': 'boda', '3': 'otro' };
-                    if (opciones[msgNorm]) {
+                    const elegida = opciones[msgNorm] || opcionDeTexto(messageText);
+                    if (elegida) {
                         processingUsers.set(userId, Date.now());
                         estado.esEspanol = true; estado.paso = 'en_secuencia';
-                        const t = opciones[msgNorm];
+                        const t = elegida;
                         if (t === 'xv') enviarSecuenciaXV(userId, phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
                         else enviarSecuencia(userId, true, t, phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
                     } else if (msgNorm === '4' && ia.navidadVigente(Date.now())) {

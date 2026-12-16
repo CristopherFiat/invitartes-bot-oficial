@@ -63,7 +63,7 @@ if (!REAL) {
                 if (txt.includes('seguimiento del día')) r = { ...r, mensajes: ['¡Hola! 😊 ¿Pudo ver el ejemplo de boda que le compartimos?'] };
                 if (txt.includes('en dos meses')) r = { ...r, mensajes: ['¡Claro! Con gusto le escribo en dos meses 😊'], recontactar: { hay: true, fecha: new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10), motivo: 'Está de viaje; pidió que le escribamos en dos meses' } };
                 if (txt.includes('acordado con el cliente')) r = { ...r, mensajes: ['¡Hola! 😊 Quedamos en escribirle hoy, ¿cómo va la organización de su boda?'] };
-                if (txt.includes('para 15 años')) r = { ...r, mensajes: ['¡Hola! Le saluda Invitartes 😊 ¡Qué lindo, unos XV años! ¿Para qué fecha es la fiesta?'] };
+                if (txt.includes('mi graduación')) r = { ...r, mensajes: ['¡Hola! Le saluda Invitartes 😊 ¡Qué lindo, una graduación! ¿Para qué fecha es?'] };
                 if (txt.includes('mensaje de valor')) r = { ...r, mensajes: ['Le cuento todo lo que puede tener su invitación de XV ✨ ¿Le gustaría ver un modelito?'] };
                 if (txt.includes('descuento')) r = { ...r, mensajes: ['Déjeme consultarlo con Cristopher y le confirmo enseguida 😊'], pasar_a_cristopher: true, motivo: 'Pide descuento extra' };
                 return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(r) }] };
@@ -470,7 +470,7 @@ function fijarHoraEC(h, min = 0) {
     const VAL = '593987000014';
     irA(R.marcaDeHoy(Date.now()) + 4 * 3600 * 1000);
     await cliente(VAL, 'Hola'); await esperar(100);
-    await cliente(VAL, 'quiero invitaciones para 15 años');
+    await cliente(VAL, 'quiero invitaciones para mi graduación');
     await pasanTresMinutos(VAL); await esperar(100);
     iaOk(estado(VAL).valorDue, 'la IA preguntó: se programa el mensaje de valor');
     if (estado(VAL).valorDue) {
@@ -486,6 +486,13 @@ function fijarHoraEC(h, min = 0) {
         assert(!estado(VAL).valorDue, 'el mensaje de valor va una sola vez');
     }
     ok('Si el cliente no responde la pregunta de la IA en 5 min y no conoce los paquetes: mensaje de valor');
+
+    // 15) "15 años" o "boda" con palabras cuentan como la opción del menú
+    const KW = '593987000015';
+    await cliente(KW, 'Hola'); await esperar(100);
+    await cliente(KW, 'Quiero invitaciones para 15 años'); await esperar(300);
+    assert(estado(KW).paso !== 'bienvenida' && estado(KW).tipoEvento === 'xv', 'el bot entiende "15 años" como la opción 1');
+    ok('El menú entiende "15 años", "XV" o "boda" escritos con palabras');
 
     console.log('\nTodas las pruebas pasaron' + (REAL ? ' (con Claude real)' : ' (IA simulada)') + '.');
     process.exit(0);
