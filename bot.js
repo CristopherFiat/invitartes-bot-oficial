@@ -1,4 +1,4 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, downloadMediaMessage, generateMessageIDV2 } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, downloadMediaMessage, generateMessageIDV2, proto } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const QRCode = require('qrcode');
 const express = require('express');
@@ -1024,6 +1024,47 @@ async function pasarACristopher(userId, motivo, detalle) {
     const phone = userId.replace('@s.whatsapp.net', '');
     await ia.notificar('Invitartes: atender chat', '📱 +' + phone + '\nMotivo: ' + motivo + (detalle ? '\n\n' + detalle : ''), phone);
 }
+// ── Clientes antiguos (conversaciones de antes de que el bot guardara historial) ──
+// Cuando escribe alguien que el bot no conoce, se le pide a WhatsApp el historial de ese chat.
+// Ante cualquier falla, demora o chat vacío, se trata como cliente nuevo (flujo normal).
+const esperandoHistorial = new Map(); // userId -> { msgs, resolve }
+const verificandoNuevo = new Map();   // userId -> mensajes que llegaron mientras se verificaba
+function alRecibirHistorial(data) {
+    if (!data || !esperandoHistorial.size) return;
+    for (const m of data.messages || []) {
+        const jid = m && m.key && m.key.remoteJid;
+        if (!jid) continue;
+        const w = esperandoHistorial.get(jid) || [...esperandoHistorial.entries()].find(([k]) => soloNumero(k) === soloNumero(jid))?.[1];
+        if (w) w.msgs.push(m);
+    }
+    // Se espera un momento por si llega en varias partes.
+    for (const w of esperandoHistorial.values()) if (w.msgs.length && !w.listo) { w.listo = true; setTimeout(w.resolve, 1500); }
+}
+const textoDeMensaje = (m) => {
+    const x = m.message || {};
+    return x.conversation || x.extendedTextMessage?.text || x.imageMessage?.caption || (x.imageMessage ? '[Imagen]' : '') ||
+        (x.audioMessage ? '[Audio]' : '') || (x.documentMessage ? '[Archivo]' : '') || x.videoMessage?.caption || (x.videoMessage ? '[Video]' : '') || '';
+};
+async function buscarHistorialPrevio(message, userId) {
+    if (!cfg.historialPrevio.activo || !sock || typeof sock.fetchMessageHistory !== 'function') return null;
+    const tsSeg = Number(message.messageTimestamp || 0) || Math.floor(Date.now() / 1000);
+    const w = { msgs: [] };
+    const espera = new Promise(r => { w.resolve = r; setTimeout(r, cfg.historialPrevio.esperaSeg * 1000); });
+    esperandoHistorial.set(userId, w);
+    try {
+        await sock.fetchMessageHistory(cfg.historialPrevio.cantidad, message.key, tsSeg * 1000);
+        await espera;
+    } catch (err) {
+        console.error('⚠️ No se pudo pedir el historial de ' + userId + ':', err.message);
+    } finally { esperandoHistorial.delete(userId); }
+    const vistos = new Set();
+    const previos = w.msgs
+        .filter(m => m.key && m.key.id !== message.key.id && Number(m.messageTimestamp || 0) < tsSeg && !vistos.has(m.key.id) && vistos.add(m.key.id))
+        .map(m => ({ rol: m.key.fromMe ? 'dueno' : 'cliente', texto: textoDeMensaje(m), ts: Number(m.messageTimestamp || 0) * 1000 }))
+        .filter(h => h.texto && h.ts)
+        .sort((a, b) => a.ts - b.ts);
+    return previos.length ? previos : null;
+}
 async function guardarMedia(message, id) {
     try {
         const buffer = message._bufferPrueba || await downloadMediaMessage(message, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: sock.updateMediaMessage });
@@ -1405,6 +1446,7 @@ async function startBot() {
         browser: ['Invitartes Bot', 'Chrome', '1.0.0'],
         generateHighQualityLinkPreview: false,
         getMessage: async () => ({ conversation: '' }),
+        shouldSyncHistoryMessage: (h) => h.syncType === proto.Message.HistorySyncNotification.HistorySyncType.ON_DEMAND,
         retryRequestDelayMs: 0,
         maxMsgRetryCount: 0,
     });
@@ -1420,6 +1462,7 @@ async function startBot() {
         if (connection === 'open') { isConnected = true; qrCodeData = ''; console.log('\u2705 Bot conectado!'); }
     });
     sock.ev.on('messages.upsert', manejarUpsert);
+    sock.ev.on('messaging-history.set', alRecibirHistorial);
 }
 async function manejarUpsert({ messages, type }) {
     {
@@ -1558,6 +1601,47 @@ async function manejarUpsert({ messages, type }) {
                     await sendText(userId, localizarPrecios(pkText, phone));
                     processingUsers.delete(userId);
                     continue;
+                }
+                if (!estado && verificandoNuevo.has(userId)) {
+                    // Sigue escribiendo mientras se revisa si ya había conversación.
+                    verificandoNuevo.get(userId).push(messageText);
+                    continue;
+                }
+                if (!estado && cfg.historialPrevio.activo && !esChatDelDueno(userId)) {
+                    verificandoNuevo.set(userId, []);
+                    let previos = null;
+                    try { previos = await buscarHistorialPrevio(message, userId); }
+                    catch (err) { console.error('⚠️ Historial previo:', err.message); }
+                    const extras = verificandoNuevo.get(userId) || [];
+                    verificandoNuevo.delete(userId);
+                    estado = userStates.get(userId);
+                    if (!estado && previos) {
+                        // Cliente antiguo: sin menú de bienvenida; la IA tiene la conversación de contexto.
+                        userStates.set(userId, {
+                            paso: 'libre', esEspanol: true, tipoEvento: null,
+                            intentoMenu: 0, secuenciaCompleta: true,
+                            respondioPostSecuencia: true, seguimiento1Enviado: true,
+                            seguimiento2Enviado: true, seguimiento3Enviado: true,
+                            seguimiento4Enviado: true, seguimiento7dEnviado: true,
+                            duenoAtendio: true, conversacionLibre: true, clienteAntiguo: true,
+                            menuMapa: null, opcionesUsadas: [], intentoMenuB: 0, creado: Date.now(),
+                            historial: previos.slice(-cfg.ia.maxHistorial),
+                        });
+                        estado = userStates.get(userId);
+                        if (message.pushName) estado.nombre = message.pushName;
+                        registrarHistorial(userId, 'cliente', messageText);
+                        for (const t of extras) registrarHistorial(userId, 'cliente', t);
+                        const ultDueno = [...previos].reverse().find(h => h.rol === 'dueno');
+                        if (ultDueno && Date.now() - ultDueno.ts < cfg.ia.pausaDuenoHoras * 3600 * 1000) {
+                            estado.iaPausadaHasta = ultDueno.ts + cfg.ia.pausaDuenoHoras * 3600 * 1000;
+                        }
+                        programarIA(userId, estado);
+                        console.log('📜 Cliente antiguo (' + previos.length + ' mensajes previos): ' + userId);
+                        await ia.notificar('Invitartes: escribió un cliente antiguo', '📱 +' + phone + (estado.nombre ? ' (' + estado.nombre + ')' : '') +
+                            '\n"' + messageText.slice(0, 200) + '"\n\n' + (estado.iaPausadaHasta > Date.now() ? 'Usted le escribió hace poco: la IA no responde por ahora.' : 'No se le mandó el menú. La IA le responde con el contexto de la conversación si usted no lo hace en ' + cfg.ia.esperaMin + ' min.'), phone);
+                        continue;
+                    }
+                    if (estado) continue; // otro mensaje ya lo atendió
                 }
                 if (!estado) {
                     processingUsers.set(userId, Date.now());
@@ -1738,6 +1822,7 @@ module.exports = {
         setSock: (s) => { sock = s; isConnected = true; },
         getContador: () => clienteContador,
         manejar: (...args) => manejarUpsert(...args),
+        alRecibirHistorial,
     },
 };
 

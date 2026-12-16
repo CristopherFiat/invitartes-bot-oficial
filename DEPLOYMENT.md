@@ -70,6 +70,13 @@ Ponga un tope de gasto mensual en la consola de Anthropic.
 - Si el comprobante trae el monto correcto, la IA le dice al cliente que ya quedó agendado y a usted le llega el aviso para que revise que el dinero llegó. Si no coincide, le dice que lo están revisando.
 - Si el cliente pide que le escriban más adelante ("en dos meses", "en enero"), la IA anota la fecha. Le llega un correo con el enlace para agregarlo a Google Calendar (y el evento .ics adjunto). Ese día a las 10:00 le llega otro correo y la IA le escribe al cliente, salvo que usted haya tomado el chat. Mientras tanto no van los seguimientos 1-3-7-30.
 
+## Clientes que ya escribían antes
+
+Cuando escribe alguien que el bot no conoce, primero le pide a WhatsApp los últimos 50 mensajes de ese chat (espera hasta 6 segundos, `HISTORIAL_PREVIO_SEG`).
+- Si ya había conversación: no le manda el menú, guarda esa conversación como contexto para la IA y le avisa a usted. Si usted le escribió en las últimas 12 horas, la IA no responde.
+- Si no había nada, WhatsApp no responde o hay cualquier error: es un cliente nuevo y recibe el flujo normal.
+- Para apagarlo: `HISTORIAL_PREVIO=no`.
+
 ## 3. Probar sin WhatsApp
 ```bash
 npm install

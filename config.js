@@ -45,6 +45,12 @@ module.exports = {
         minutoNoche: Number((process.env.RESUMEN_NOCHE_HORA || '21:00').split(':')[1] || 0),
     },
 
+    // Clientes que ya escribían antes de que el bot guardara historial: se pide a WhatsApp su historial.
+    historialPrevio: {
+        activo: process.env.HISTORIAL_PREVIO !== 'no',
+        esperaSeg: num(process.env.HISTORIAL_PREVIO_SEG, 6),   // segundos máximos esperando a WhatsApp
+        cantidad: 50,
+    },
     // Cuando la IA atiende un chat: correo al terminar y seguimientos propios.
     atencion: {
         cierreMin: num(process.env.ATENCION_CIERRE_MIN, 60),  // minutos sin mensajes para dar por terminada la atención
