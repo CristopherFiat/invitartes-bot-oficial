@@ -26,14 +26,16 @@ La primera vez que arranque con el volumen hay que **escanear el QR una vez** (a
 ## Cómo atiende la IA (v10)
 - El bot tradicional corre primero (menú, paquetes, ejemplos). Si el cliente escribe algo que **no es una opción del menú**, lo atiende la IA a los 3 minutos; si después escribe un número, el menú sigue funcionando.
 - Si usted escribe en el chat, la IA se calla y **no hace seguimientos** en ese chat.
-- **Correo al terminar cada atención:** cuando pasan 30 minutos sin mensajes después de que la IA atendió, le llega un correo con qué quería el cliente, qué se le respondió, en qué quedó, los seguimientos programados y la conversación.
+- **Correo al terminar cada atención:** cuando pasa 1 hora sin mensajes después de que la IA atendió, le llega un correo con cliente, evento, lo que quería, paquete y presupuesto, objeciones, acuerdos, en qué quedó, probabilidad de compra, próximo paso, los seguimientos programados y la conversación. Si el cliente vuelve a escribir (por ejemplo, al responder un seguimiento), al terminar esa nueva conversación llega otro correo.
+- **Resumen final:** si después del último seguimiento (día 30) pasan 3 días sin respuesta, llega un último correo con en qué quedó el cliente, y no se le escribe más.
 - **Seguimientos de la IA:** al día 1, 3, 7 y 30 de terminar la atención, entre 9:00 y 20:00. Se cancelan si el cliente vuelve a escribir (se reprograman al terminar la nueva atención), si usted toma el chat, si la IA lo pasa a usted, si manda comprobante, o si dice que no le interesa o que no le escriban. Los chats que solo pasaron por el bot tradicional siguen con sus seguimientos de siempre.
 - **Resumen del día** por correo a las 21:00 (desde las 7:00), con los seguimientos enviados y los de mañana.
 - La promoción navideña está apagada (`NAVIDAD_HASTA=2026-12-15`): el menú ya no muestra la opción 4.
 
 | Variable | Valor | Para qué |
 |---|---|---|
-| `ATENCION_CIERRE_MIN` | `30` | Minutos sin mensajes para dar por terminada una atención |
+| `ATENCION_CIERRE_MIN` | `60` | Minutos sin mensajes para dar por terminada una atención |
+| `ATENCION_DIAS_CIERRE_FINAL` | `3` | Días después del último seguimiento sin respuesta para mandar el resumen final |
 | `IA_SEGUIMIENTO_DIAS` | `1,3,7,30` | Días de los seguimientos de la IA |
 | `RESUMEN_NOCHE_HORA` | `21:00` | Hora del resumen del día por correo |
 

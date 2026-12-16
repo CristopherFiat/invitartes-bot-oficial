@@ -340,7 +340,7 @@ function fijarHoraEC(h, min = 0) {
     const nCorreos = correos.length;
     await T.tickProgramador(); await esperar();
     assert.strictEqual(correos.length, nCorreos, 'no hay correo mientras la conversación sigue');
-    irA(Date.now() + 31 * 60 * 1000);
+    irA(Date.now() + 61 * 60 * 1000);
     await T.tickProgramador(); await esperar(100);
     const correoAt = correos.slice(nCorreos).find(c => c.subject.includes('Chat atendido por la IA'));
     assert(correoAt && correoAt.subject.includes('Lucía') && correoAt.text.includes('Estado:') && correoAt.text.includes('CONVERSACIÓN') && correoAt.text.includes('Puedo poner la canción de nuestra boda'), 'correo al terminar la atención');
@@ -372,14 +372,14 @@ function fijarHoraEC(h, min = 0) {
     await cliente(SEG, 'Gracias, ya contraté con otro');
     assert(!estado(SEG).segIA, 'si el cliente escribe, se cancelan los seguimientos pendientes');
     await pasanTresMinutos(SEG);
-    irA(Date.now() + 31 * 60 * 1000);
+    irA(Date.now() + 61 * 60 * 1000);
     await T.tickProgramador(); await esperar(100);
     iaOk(!estado(SEG).segIA && estado(SEG).sinSeguimientos, 'ya contrató => sin seguimientos');
     // Si Cristopher toma el chat, la IA no hace seguimientos
     await cliente(SEG, '¿Igual me pasan el catálogo?');
     await dueno(SEG, 'Claro, aquí tiene');
     assert(!estado(SEG).segIA && estado(SEG).sinSeguimientos === 'usted tomó la conversación');
-    ok('Atención: correo a los 30 min sin mensajes; seguimientos de la IA día 1-3-7-30 en horario; se detienen si contrató o si usted toma el chat; resumen del día a las 21:00 por correo');
+    ok('Atención: correo a la hora sin mensajes; seguimientos de la IA día 1-3-7-30 en horario; se detienen si contrató o si usted toma el chat; resumen del día a las 21:00 por correo');
 
     // 10) Persistencia
     store.guardarAhora();
@@ -426,7 +426,7 @@ function fijarHoraEC(h, min = 0) {
         const ag = correos.slice(nC3).find(c => c.subject.startsWith('Agendado: escribir a Andrea'));
         assert(ag && ag.text.includes('calendar.google.com') && ag.attachments && ag.attachments[0].filename.endsWith('.ics'), 'correo con enlace a Google Calendar y evento .ics');
         console.log('\n━━━ Correo al agendar ━━━\nAsunto: ' + ag.subject + '\n' + ag.text.split('──────────')[0]);
-        irA(Date.now() + 31 * 60 * 1000);
+        irA(Date.now() + 61 * 60 * 1000);
         await T.tickProgramador(); await esperar(100);
         assert(!estado(RC).segIA, 'mientras tanto no hay seguimientos 1-3-7-30');
         const nMsg = de(RC).length, nC4 = correos.length;
@@ -437,6 +437,32 @@ function fijarHoraEC(h, min = 0) {
         assert(!estado(RC).recontacto, 'no se repite');
     }
     ok('Si el cliente pide que le escribamos en X tiempo: correo con evento de calendario, y ese día correo + mensaje de la IA');
+
+    // 13) Resumen final cuando terminan los seguimientos sin respuesta
+    const FIN = '593987000013';
+    irA(R.marcaDeHoy(Date.now()) + 4 * 3600 * 1000);
+    await cliente(FIN, 'Hola'); await cliente(FIN, '2'); await esperar(200);
+    estado(FIN).nombre = 'Mónica';
+    await cliente(FIN, '¿Cuánto se demoran en entregar?');
+    await pasanTresMinutos(FIN);
+    irA(Date.now() + 61 * 60 * 1000);
+    await T.tickProgramador(); await esperar(100);
+    const sgF = estado(FIN).segIA;
+    assert(sgF, 'tiene seguimientos');
+    sgF.idx = sgF.dias.length - 1; sgF.proximo = Date.now() + 3600 * 1000; // saltamos al último (día 30)
+    irA(sgF.proximo + 60 * 1000);
+    if (!ia.enHorario(Date.now()) || ia.esNoche(Date.now())) irA(ia.proximaHoraEC(Date.now(), 11));
+    await T.tickProgramador(); await esperar(100);
+    assert(!estado(FIN).segIA && estado(FIN).cierreFinal, 'tras el último seguimiento se programa el resumen final');
+    const nC5 = correos.length;
+    irA(estado(FIN).cierreFinal + 60 * 1000);
+    await T.tickProgramador(); await esperar(100);
+    const fin = correos.slice(nC5).find(c => c.subject.includes('Resumen final del cliente: Mónica'));
+    assert(fin && fin.text.includes('no volvió a responder'), 'correo de resumen final');
+    const reqFin = llamadasIA.filter(r => typeof r.system === 'string').at(-1);
+    if (!REAL) assert(reqFin.system.includes('Acuerdos') && reqFin.messages[0].content.includes('RESUMEN FINAL') && reqFin.messages[0].content.includes('Cuánto se demoran'), 'el resumen mira toda la conversación');
+    console.log('\n━━━ Resumen final ━━━\nAsunto: ' + fin.subject + '\n' + fin.text.split('──────────')[0]);
+    ok('Resumen final por correo cuando terminan los seguimientos sin respuesta');
 
     console.log('\nTodas las pruebas pasaron' + (REAL ? ' (con Claude real)' : ' (IA simulada)') + '.');
     process.exit(0);

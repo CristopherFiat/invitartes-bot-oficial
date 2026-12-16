@@ -200,7 +200,7 @@ function registrarHistorial(jid, rol, texto, extra) {
             if (!e.modelosEnviados[url]) e.modelosEnviados[url] = Date.now();
         }
     }
-    if (rol === 'cliente' || rol === 'dueno') e.segIA = null;
+    if (rol === 'cliente' || rol === 'dueno') { e.segIA = null; e.cierreFinal = null; }
     store.guardar();
 }
 async function enviar(jid, contenido, rol, textoHistorial, extra) {
@@ -1169,10 +1169,25 @@ async function enviarSeguimientoIA(userId, e, ahora) {
                 if ((e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) || e.pasadoACristopher) return;
                 await sendText(userId, texto, 'ia', { seguimiento: dia });
                 console.log('🔁 Seguimiento IA día ' + dia + ': ' + userId);
+                if (!e.segIA) e.cierreFinal = Date.now() + cfg.atencion.diasCierreFinal * 24 * 60 * 60 * 1000;
             }
         }
     } catch (err) { console.error('❌ Seguimiento IA:', err.message); }
     finally { processingUsers.delete(userId); store.guardar(); }
+}
+// Se enviaron todos los seguimientos y el cliente no respondió: último correo con en qué quedó.
+async function enviarCierreFinal(userId, e) {
+    e.cierreFinal = null;
+    e.sinSeguimientos = 'terminaron los seguimientos sin respuesta';
+    store.guardar();
+    if (!cfg.resumen.email) return;
+    try {
+        const usarIA = cfg.ia.activa && !!(process.env.ANTHROPIC_API_KEY || ia.__clientePrueba);
+        const primero = (e.historial || [])[0];
+        const { asunto, cuerpo } = await resumen.textoAtencion(userId, e, primero ? primero.ts : 0, usarIA, true);
+        await resumen.enviarEmail(asunto, cuerpo);
+        console.log('📧 Resumen final del cliente: ' + userId);
+    } catch (err) { console.error('❌ Correo de resumen final:', err.message); }
 }
 // El cliente pidió que le escribamos en una fecha: se agenda (correo con evento de calendario)
 // y ese día a las 10:00 llega un correo a Cristopher y la IA le escribe al cliente.
@@ -1258,6 +1273,7 @@ async function tickProgramador() {
                 if (e.recontacto && ahora >= e.recontacto.ts && !processingUsers.has(userId) && ia.enHorario(ahora) && !ia.esNoche(ahora)) {
                     await enviarRecontacto(userId, e, ahora);
                 }
+                if (e.cierreFinal && ahora >= e.cierreFinal && !processingUsers.has(userId)) await enviarCierreFinal(userId, e);
                 if (e.segIA && ahora >= e.segIA.proximo && !processingUsers.has(userId)) {
                     if (!iaDisponible(e, ahora) || e.sinSeguimientos) { e.segIA = null; store.guardar(); }
                     else if (ia.enHorario(ahora) && !ia.esNoche(ahora)) await enviarSeguimientoIA(userId, e, ahora);

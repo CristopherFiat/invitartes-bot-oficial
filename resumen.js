@@ -176,15 +176,21 @@ function textoSeguimientos(userStates, desde, hasta) {
 }
 
 // ── Correo al terminar una atención de la IA ───────────────────────────────
-const SISTEMA_ATENCION = `Usted le informa a Cristopher, dueño de Invitartes (invitaciones digitales, Loja, Ecuador), cómo terminó una conversación de WhatsApp que atendió el asistente con IA. Escriba en español, de usted, en texto plano (sin markdown), de 3 a 6 líneas:
-Qué quería el cliente (evento, fecha, número de invitados si lo dijo).
-Qué se le respondió (lo esencial).
-En qué quedó y qué paquete le interesa, si se nota.
-Qué debería hacer Cristopher, si algo (verificar un pago, responder algo que la IA no pudo, nada).
+const SISTEMA_ATENCION = `Usted le informa a Cristopher, dueño de Invitartes (invitaciones digitales, Loja, Ecuador), en qué quedó un cliente de WhatsApp que atendió el asistente con IA. Otra IA también lee este correo para decidir qué más hacer con el cliente, así que sea concreto. Escriba en español, de usted, en texto plano (sin markdown), con estas líneas (ponga "no se sabe" si no está en la conversación):
+Cliente: nombre y lo que se sepa de él.
+Evento: tipo, fecha, lugar y número de invitados.
+Lo que quería y lo que se le respondió (lo esencial, incluidos modelos o colores que le gustaron).
+Paquete que le interesa y su presupuesto.
+Dudas u objeciones (precio, tiempo, desconfianza…).
+Acuerdos: lo que se quedó en hacer y cuándo (escribirle en una fecha, una llamada, mandar algo, esperar su decisión).
+En qué quedó: compró / mandó comprobante / lo está pensando / no le interesa / sin respuesta.
+Probabilidad de compra: alta, media o baja, y por qué en pocas palabras.
+Próximo paso: qué debería hacer Cristopher o qué conviene decirle en el siguiente seguimiento.
 Use solo lo que está en la conversación. No invente.`;
 
-async function textoAtencion(jid, e, desde, usarIA) {
+async function textoAtencion(jid, e, desde, usarIA, final) {
     const hist = (e.historial || []).filter(h => h.ts >= desde);
+    const todo = transcripcion({ hist: e.historial || [] }, 80); // el resumen mira toda la historia del cliente
     const c = { hist };
     const telefono = jid.replace(/@.*/, '');
     const conversacion = transcripcion(c, 60);
@@ -193,7 +199,7 @@ async function textoAtencion(jid, e, desde, usarIA) {
         try {
             const resp = await ia.getCliente().messages.create({
                 model: cfg.ia.modelo, max_tokens: 1000, system: SISTEMA_ATENCION, output_config: { effort: 'low' },
-                messages: [{ role: 'user', content: `Cliente: +${telefono}${e.nombre ? ' (' + e.nombre + ')' : ''}. Evento elegido en el menú: ${NOMBRE_EVENTO[e.tipoEvento] || 'ninguno'}.\n\n${conversacion}` }],
+                messages: [{ role: 'user', content: `Cliente: +${telefono}${e.nombre ? ' (' + e.nombre + ')' : ''}. Evento elegido en el menú: ${NOMBRE_EVENTO[e.tipoEvento] || 'ninguno'}.${final ? ' Es el RESUMEN FINAL: ya se enviaron todos los seguimientos y el cliente no volvió a responder.' : ''}\n\nConversación completa con este cliente:\n${todo}` }],
             });
             resumenIA = resp.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
         } catch (err) { console.error('⚠️ Resumen de atención con IA falló:', err.message); }
@@ -205,10 +211,12 @@ async function textoAtencion(jid, e, desde, usarIA) {
     else if (hist.some(h => h.rol === 'dueno')) estado = 'Usted tomó la conversación.';
     else if (hist.length && hist[hist.length - 1].rol === 'cliente') estado = 'Su último mensaje quedó sin respuesta.';
     else estado = 'Respondido. El cliente no ha vuelto a escribir.';
-    const seg = e.segIA ? 'Seguimientos de la IA programados: días ' + e.segIA.dias.slice(e.segIA.idx).join(', ') + ' (el próximo ' + ia.fechaLegible(e.segIA.proximo) + ').'
+    const seg = final ? 'Se enviaron todos los seguimientos (días ' + cfg.atencion.seguimientoDias.join(', ') + ') y no volvió a responder. No se le escribirá más.'
+        : e.recontacto ? 'Pidió que le escribamos el ' + e.recontacto.fecha + (e.recontacto.motivo ? ' (' + e.recontacto.motivo + ')' : '') + '. Ese día le llega un correo y la IA le escribe.'
+        : e.segIA ? 'Seguimientos de la IA programados: días ' + e.segIA.dias.slice(e.segIA.idx).join(', ') + ' (el próximo ' + ia.fechaLegible(e.segIA.proximo) + ').'
         : (e.sinSeguimientos ? 'Sin seguimientos: ' + e.sinSeguimientos + '.' : 'Sin seguimientos programados.');
     const quien = (e.nombre ? e.nombre + ' ' : '') + '(+' + telefono + ')';
-    const asunto = `Invitartes · Chat atendido por la IA: ${quien}${NOMBRE_EVENTO[e.tipoEvento] ? ' · ' + NOMBRE_EVENTO[e.tipoEvento] : ''}`;
+    const asunto = `Invitartes · ${final ? 'Resumen final del cliente' : 'Chat atendido por la IA'}: ${quien}${NOMBRE_EVENTO[e.tipoEvento] ? ' · ' + NOMBRE_EVENTO[e.tipoEvento] : ''}`;
     const cuerpo = [
         (resumenIA ? resumenIA + '\n' : ''),
         'Estado: ' + estado,
