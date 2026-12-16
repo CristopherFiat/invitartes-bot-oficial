@@ -57,7 +57,7 @@ if (!REAL) {
                 const ultimo = req.messages[req.messages.length - 2];
                 const tieneImagen = ultimo.content.some(b => b.type === 'image' || b.type === 'document');
                 const txt = ultimo.content.filter(b => b.type === 'text').map(b => b.text).join(' ').toLowerCase();
-                let r = { mensajes: ['Le saluda el asistente de Invitartes 😊 Con gusto le ayudo.'], pasar_a_cristopher: false, motivo: '', comprobante: { hay: false, monto: '', fecha: '', banco: '', numero: '', coincide: false, observacion: '' } };
+                let r = { mensajes: ['¡Hola! Le saluda Invitartes 😊 Con gusto le ayudo.'], pasar_a_cristopher: false, motivo: '', comprobante: { hay: false, monto: '', fecha: '', banco: '', numero: '', coincide: false, observacion: '' } };
                 if (tieneImagen) r = { ...r, mensajes: ['¡Recibido! 🙌 Ya quedó agendado su proyecto, muchas gracias por su confianza ✨'], comprobante: { hay: true, monto: '$10.00', fecha: '08/12/2026', banco: 'Banco Pichincha', numero: '123456', coincide: true, observacion: '' } };
                 if (txt.includes('ya contraté')) r = { ...r, mensajes: ['¡Gracias por avisarnos! Le deseamos un evento precioso 😊'], detener_seguimientos: true };
                 if (txt.includes('seguimiento del día')) r = { ...r, mensajes: ['¡Hola! 😊 ¿Pudo ver el ejemplo de boda que le compartimos?'] };
