@@ -145,7 +145,7 @@ function fijarHoraEC(h, min = 0) {
         assert(req.messages[req.messages.length - 1].content.includes('primera respuesta'), 'se presenta la primera vez');
         assert(req.messages[req.messages.length - 1].content.includes('Banco Pichincha'));
         const sis = req.system[0].text;
-        assert(sis.includes('Recomiende un paquete') && sis.includes('Cierre con alternativa') && sis.includes('reservas por mes'), 'reglas de cierre en el prompt');
+        assert(sis.includes('Recomiende un paquete') && sis.includes('Estilo de Cristopher') && sis.includes('cuánto tiene destinado') && sis.includes('Cierre con alternativa') && sis.includes('reservas por mes'), 'reglas de cierre en el prompt');
         assert(!/quedan \d+ cupos/.test(sis), 'no inventa cupos');
         for (let i = 1; i < req.messages.length - 1; i++) assert.notStrictEqual(req.messages[i].role, req.messages[i - 1].role, 'roles alternados');
     }
