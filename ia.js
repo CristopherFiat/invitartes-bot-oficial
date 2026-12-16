@@ -219,6 +219,6 @@ async function notificar(titulo, texto, phone) {
 }
 
 module.exports = {
-    responder, notificar, construirMensajes, contextoChat, setCliente,
+    responder, notificar, construirMensajes, contextoChat, setCliente, getCliente, fechaLegible,
     horaEcuador, enHorario, esNoche, proximaApertura, proximaHoraEC, navidadVigente, SISTEMA, ESQUEMA,
 };

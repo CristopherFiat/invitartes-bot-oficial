@@ -27,6 +27,21 @@ module.exports = {
         maxHistorial: num(process.env.IA_MAX_HISTORIAL, 60),
     },
 
+    // Resumen matutino (hora de Ecuador): a las 7:00 cuenta lo que pasó desde las 18:00 del día anterior.
+    resumen: {
+        activo: process.env.RESUMEN_ACTIVO !== '0',
+        hora: Number((process.env.RESUMEN_HORA || '7:00').split(':')[0]),
+        minuto: Number((process.env.RESUMEN_HORA || '7:00').split(':')[1] || 0),
+        desdeHora: num(process.env.RESUMEN_DESDE, 18), // hora del día anterior desde la que cuenta
+        // Números que reciben el resumen por WhatsApp (separados por coma, con código de país).
+        // Vacío: se envía al chat "Tú" (mensaje a sí mismo) del número del bot.
+        para: (process.env.RESUMEN_PARA || '').split(',').map(x => x.replace(/\D/g, '')).filter(Boolean),
+        // Correo: se envía con Resend (por HTTPS; Railway bloquea SMTP).
+        email: (process.env.RESUMEN_EMAIL || '').trim(),
+        resendKey: process.env.RESEND_API_KEY || '',
+        emailDe: process.env.RESUMEN_EMAIL_DE || 'Bot Invitartes <onboarding@resend.dev>',
+    },
+
     ntfy: {
         url: (process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/$/, ''),
         canal: process.env.NTFY_TOPIC || '',

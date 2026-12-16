@@ -22,6 +22,21 @@ La primera vez que arranque con el volumen hay que **escanear el QR una vez** (a
 | `NAVIDAD_HASTA` | `2026-12-20` | Último día de precios navideños |
 | `IA_ACTIVA` | `0` para apagarla | Interruptor de emergencia |
 
+## Resumen matutino
+Cada día a las **7:00 (Ecuador)** el bot le manda un resumen de lo que pasó desde las **18:00 del día anterior**: cuántas personas escribieron, qué quería cada una, qué le contestó la IA, en qué quedó, comprobantes recibidos (por verificar) y pendientes para hoy. Lo redacta Claude; si no hay `ANTHROPIC_API_KEY` o falla, sale un resumen básico igual de útil.
+- Llega por WhatsApp al chat **"Tú"** (mensaje a sí mismo) del número del bot, o a los números de `RESUMEN_PARA`.
+- Llega por **correo** si están `RESUMEN_EMAIL` y `RESEND_API_KEY`. Se usa Resend porque Railway bloquea el correo por SMTP. Cuenta gratis en resend.com **con el mismo correo** que recibe el resumen (sin dominio propio, Resend solo envía al correo de la cuenta). API Keys → Create → pegar en Railway.
+- Escriba **resumen** en ese chat de WhatsApp para recibirlo al momento.
+
+| Variable | Valor | Para qué |
+|---|---|---|
+| `RESUMEN_EMAIL` | su correo | Destino del correo |
+| `RESEND_API_KEY` | `re_...` | Clave de resend.com |
+| `RESUMEN_HORA` | `7:00` | Hora de envío (Ecuador) |
+| `RESUMEN_DESDE` | `18` | Desde qué hora del día anterior cuenta |
+| `RESUMEN_PARA` | `593...` (opcional) | Otros números que lo reciben por WhatsApp, separados por coma |
+| `RESUMEN_ACTIVO` | `0` para apagarlo | Interruptor |
+
 Precios, políticas y datos bancarios están en `config.js` (los bancos también se pueden cambiar con `BANCO_ECUADOR`, `BANCO_MEXICO`, `BANCO_INTERNACIONAL`).
 Ponga un tope de gasto mensual en la consola de Anthropic.
 

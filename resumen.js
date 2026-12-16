@@ -1,0 +1,194 @@
+// Resumen matutino: cada mañana le cuenta a Cristopher por WhatsApp qué pasó desde el último resumen:
+// cuántas personas escribieron, qué les contestó la IA, en qué quedó cada chat y si alguien pagó.
+const cfg = require('./config');
+const ia = require('./ia');
+
+const UNA_HORA = 60 * 60 * 1000;
+const NOMBRE_EVENTO = { boda: 'Boda', xv: 'XV años', otro: 'Otro evento' };
+
+function hhmm(ts) {
+    const { h, m } = ia.horaEcuador(ts);
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+}
+function diaEC(ts) {
+    const { y, mes, dia } = ia.horaEcuador(ts);
+    return `${y}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+}
+// Momento de hoy (hora de Ecuador) en que toca el resumen.
+function marcaDeHoy(ts) {
+    const { y, mes, dia } = ia.horaEcuador(ts);
+    return Date.UTC(y, mes, dia, cfg.resumen.hora, cfg.resumen.minuto, 0) + 5 * UNA_HORA;
+}
+
+// ── Datos de cada chat con actividad en la ventana ─────────────────────────
+function recolectar(userStates, desde, hasta) {
+    const chats = [];
+    for (const [jid, e] of userStates) {
+        const hist = (e.historial || []).filter(h => h.ts >= desde && h.ts < hasta);
+        const delCliente = hist.filter(h => h.rol === 'cliente');
+        if (!delCliente.length) continue; // solo cuentan los chats donde escribió un cliente
+        const comprobantes = (e.comprobantes || []).filter(c => c.ts >= desde && c.ts < hasta);
+        const ultimo = hist[hist.length - 1];
+        let quedo;
+        if (comprobantes.length) quedo = 'pago';
+        else if (e.pasado && e.pasado.ts >= desde && e.pasado.ts < hasta && !hist.some(h => h.rol === 'dueno' && h.ts > e.pasado.ts)) quedo = 'te_espera';
+        else if (ultimo.rol === 'cliente') quedo = 'sin_respuesta';
+        else quedo = 'respondido';
+        chats.push({
+            jid,
+            telefono: jid.replace(/@.*/, ''),
+            nombre: e.nombre || '',
+            nuevo: !!(e.creado && e.creado >= desde) || (e.historial || [])[0]?.ts >= desde,
+            evento: (NOMBRE_EVENTO[e.tipoEvento] || '') + (e.esNavidad ? ' (navideña)' : ''),
+            mensajesCliente: delCliente.length,
+            respuestasIA: hist.filter(h => h.rol === 'ia').length,
+            respuestasDueno: hist.filter(h => h.rol === 'dueno').length,
+            comprobantes,
+            motivoPasado: quedo === 'te_espera' ? e.pasado.motivo : '',
+            quedo,
+            primerMensaje: delCliente[0].ts,
+            hist,
+        });
+    }
+    return chats.sort((a, b) => a.primerMensaje - b.primerMensaje);
+}
+
+function nombreCorto(c) {
+    return (c.nombre ? c.nombre + ' ' : '') + '(+' + c.telefono + ')';
+}
+const QUEDO = {
+    pago: (c) => '💰 Mandó comprobante de ' + c.comprobantes.map(x => x.monto || '?').join(' y ') + (c.comprobantes.every(x => x.coincide) ? '' : ' (⚠️ el monto no coincide)') + '. Por verificar en el banco.',
+    te_espera: (c) => '👉 Necesita que usted atienda el chat: ' + (c.motivoPasado || 'pidió hablar con usted') + '.',
+    sin_respuesta: () => '👉 Su último mensaje quedó sin respuesta.',
+    respondido: (c) => (c.respuestasIA || c.respuestasDueno ? 'Se le respondió' : 'Recibió la información automática') + ' y no volvió a escribir. 👉 Hacerle seguimiento.',
+};
+const PENDIENTE = {
+    pago: (n) => 'verificar el pago de ' + n,
+    te_espera: (n) => 'atender a ' + n,
+    sin_respuesta: (n) => 'responder a ' + n,
+    respondido: (n) => 'seguimiento a ' + n,
+};
+
+// Resumen sin IA: se usa si no hay ANTHROPIC_API_KEY o si Claude falla.
+function textoBasico(chats, desde, hasta) {
+    const L = [];
+    L.push(`*Resumen de anoche (${hhmm(desde)} a ${hhmm(hasta)})*`);
+    if (!chats.length) { L.push('• Nadie escribió. 😴'); return L.join('\n'); }
+    const nuevos = chats.filter(c => c.nuevo).length;
+    L.push('• ' + chats.length + (chats.length === 1 ? ' persona escribió' : ' personas escribieron') + (nuevos ? ` (${nuevos} ${nuevos === 1 ? 'nueva' : 'nuevas'})` : '') + '.');
+    for (const c of chats) {
+        const quien = c.nombre || ('+' + c.telefono);
+        const extra = [c.evento, c.nombre ? '+' + c.telefono : ''].filter(Boolean).join(', ');
+        const respondio = c.respuestasIA ? ` La IA le respondió ${c.respuestasIA} ${c.respuestasIA === 1 ? 'vez' : 'veces'}.` : '';
+        L.push(`• *${quien}${extra ? ' (' + extra + ')' : ''}:* ${c.mensajesCliente} ${c.mensajesCliente === 1 ? 'mensaje' : 'mensajes'}.${respondio} ${QUEDO[c.quedo](c)}`);
+    }
+    const pagos = chats.filter(c => c.quedo === 'pago');
+    L.push('');
+    L.push(pagos.length
+        ? `*Ventas:* ${pagos.length} ${pagos.length === 1 ? 'comprobante' : 'comprobantes'} por verificar (` + pagos.map(c => c.comprobantes.map(x => x.monto || '?').join(' + ')).join(', ') + ')'
+        : '*Ventas:* ninguna anoche');
+    const pend = chats.map(c => PENDIENTE[c.quedo](c.nombre || '+' + c.telefono));
+    L.push('*Pendientes para hoy:* ' + pend.join(', ') + '.');
+    return L.join('\n');
+}
+
+// ── Resumen redactado por Claude ───────────────────────────────────────────
+const ROL = { cliente: 'Cliente', ia: 'IA', dueno: 'Cristopher', bot: 'Bot automático' };
+function transcripcion(c) {
+    const lineas = [];
+    let botSeguidos = 0;
+    for (const h of c.hist) {
+        if (h.rol === 'bot') { botSeguidos++; continue; }
+        if (botSeguidos) { lineas.push(`[${botSeguidos} mensajes automáticos del bot: menú, paquetes, precios]`); botSeguidos = 0; }
+        lineas.push(`${hhmm(h.ts)} ${ROL[h.rol] || h.rol}: ${(h.texto || '').replace(/\s+/g, ' ').slice(0, 280)}`);
+    }
+    if (botSeguidos) lineas.push(`[${botSeguidos} mensajes automáticos del bot]`);
+    return lineas.slice(-25).join('\n');
+}
+
+const SISTEMA = `Usted escribe el resumen matutino del WhatsApp de Invitartes (invitaciones digitales, Loja, Ecuador) para su dueño, Cristopher.
+Escriba en español, tratándolo de "usted". Formato de WhatsApp: *negrita* con un asterisco, viñetas con "•", sin títulos con #, sin tablas. Breve: que se lea en un minuto recién despertado.
+
+Use exactamente esta estructura (es la que Cristopher aprobó):
+*Resumen de anoche (HH:MM a HH:MM)*
+• N personas escribieron (cuántas nuevas, si hay).
+• *Nombre (tipo de evento, fecha del evento si la dijo):* qué quería, qué se le respondió (lo esencial, no copie mensajes), en qué quedó. Termine con ✅ si mandó comprobante, o con 👉 y lo que hay que hacer (hacerle seguimiento, necesita que usted la atienda, verificar el pago…).
+(una viñeta por persona; si no hay nombre use el teléfono)
+
+*Ventas:* cuántos comprobantes y por cuánto, y para qué paquete si se deduce. Un comprobante NO es un pago confirmado: escriba "comprobante de $X por verificar", nunca "pagó". Si nadie mandó comprobante: "ninguna anoche".
+*Pendientes para hoy:* lista corta de a quién atender primero (verificar pagos, chats que lo esperan, preguntas sin respuesta, seguimientos).
+
+Use solo los datos que se le dan. No invente nombres, fechas, montos ni paquetes.`;
+
+async function textoConIA(chats, desde, hasta) {
+    const bloques = chats.slice(0, 30).map((c, i) => [
+        `## Chat ${i + 1}: +${c.telefono}${c.nombre ? ' (' + c.nombre + ')' : ''}`,
+        `Nuevo: ${c.nuevo ? 'sí' : 'no, ya había escrito antes'} · Evento elegido: ${c.evento || 'no eligió'} · Mensajes del cliente: ${c.mensajesCliente} · Respuestas de la IA: ${c.respuestasIA} · Respuestas de Cristopher: ${c.respuestasDueno}`,
+        `Estado: ${QUEDO[c.quedo](c)}`,
+        transcripcion(c),
+    ].join('\n'));
+    if (chats.length > 30) bloques.push(`(Y ${chats.length - 30} chats más que no caben: menciónelos solo como número.)`);
+    const resp = await ia.getCliente().messages.create({
+        model: cfg.ia.modelo,
+        max_tokens: 3000,
+        system: SISTEMA,
+        output_config: { effort: 'low' },
+        messages: [{
+            role: 'user',
+            content: `Periodo: desde ${ia.fechaLegible(desde)} hasta ${ia.fechaLegible(hasta)} (hora de Ecuador).\nTotal de personas que escribieron: ${chats.length}.\n\n${bloques.join('\n\n')}`,
+        }],
+    });
+    const texto = resp.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+    if (!texto) throw new Error('resumen vacío');
+    return texto;
+}
+
+async function generar(userStates, desde, hasta, usarIA) {
+    const chats = recolectar(userStates, desde, hasta);
+    if (chats.length && usarIA) {
+        try { return { texto: await textoConIA(chats, desde, hasta), chats, conIA: true }; }
+        catch (err) { console.error('⚠️ Resumen con IA falló, se envía el básico:', err.message); }
+    }
+    return { texto: textoBasico(chats, desde, hasta), chats, conIA: false };
+}
+
+// ¿Toca enviar el resumen ahora? info = { ultimoDia } persistido en state.json.
+function toca(info, ahora) {
+    if (!cfg.resumen.activo) return false;
+    if (ahora < marcaDeHoy(ahora)) return false;
+    return info.ultimoDia !== diaEC(ahora);
+}
+// Ventana: desde las 18:00 (RESUMEN_DESDE) del día anterior hasta ahora.
+function ventana(ahora) {
+    const { y, mes, dia } = ia.horaEcuador(ahora);
+    let desde = Date.UTC(y, mes, dia, cfg.resumen.desdeHora, 0, 0) + 5 * UNA_HORA;
+    if (desde > ahora - UNA_HORA) desde -= 24 * UNA_HORA;
+    return { desde, hasta: ahora };
+}
+
+// Correo con Resend (API por HTTPS). Sin dominio propio, Resend solo deja enviar al correo de la cuenta,
+// que es justo el caso: el resumen va al correo de Cristopher.
+async function enviarEmail(asunto, texto) {
+    const r = cfg.resumen;
+    if (!r.email) return false;
+    if (!r.resendKey) { console.log('📧 (sin RESEND_API_KEY) no se envió el correo del resumen'); return false; }
+    const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + r.resendKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: r.emailDe, to: r.email.split(',').map(x => x.trim()), subject: asunto, text: texto }),
+    });
+    if (!res.ok) throw new Error('Resend ' + res.status + ': ' + (await res.text()).slice(0, 200));
+    return true;
+}
+// El correo lleva el resumen y, debajo, el detalle por chat en un formato fijo (fácil de leer para otra IA).
+function textoEmail(texto, chats, desde, hasta) {
+    const L = [texto.replace(/\*/g, ''), '', '──────────', 'DETALLE POR CHAT (' + ia.fechaLegible(desde) + ' a ' + ia.fechaLegible(hasta) + ', hora de Ecuador)'];
+    chats.forEach((c, i) => {
+        L.push('', `${i + 1}. +${c.telefono}${c.nombre ? ' · ' + c.nombre : ''}${c.evento ? ' · ' + c.evento : ''}`);
+        L.push('   Estado: ' + QUEDO[c.quedo](c) + ' · WhatsApp: https://wa.me/' + c.telefono);
+        for (const lin of transcripcion(c).split('\n')) L.push('   ' + lin);
+    });
+    return L.join('\n');
+}
+
+module.exports = { enviarEmail, textoEmail, recolectar, textoBasico, generar, toca, ventana, diaEC, marcaDeHoy, SISTEMA };

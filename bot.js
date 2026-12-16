@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const cfg = require('./config');
 const store = require('./store');
+const resumen = require('./resumen');
 const ia = require('./ia');
 
 const app = express();
@@ -999,7 +1000,7 @@ function programarIA(userId, e) {
 // Le pasa el chat al dueño: la IA se calla en este chat y le avisa al celular.
 async function pasarACristopher(userId, motivo, detalle) {
     const e = userStates.get(userId);
-    if (e) { e.pasadoACristopher = true; e.iaDue = null; store.guardar(); }
+    if (e) { e.pasadoACristopher = true; e.iaDue = null; e.pasado = { ts: Date.now(), motivo }; store.guardar(); }
     const phone = userId.replace('@s.whatsapp.net', '');
     await ia.notificar('Invitartes: atender chat', '📱 +' + phone + '\nMotivo: ' + motivo + (detalle ? '\n\n' + detalle : ''), phone);
 }
@@ -1064,6 +1065,7 @@ async function ejecutarIA(userId, e) {
         const ultimoCliente = [...historial].reverse().find(h => h.rol === 'cliente');
         const c = res.comprobante || {};
         if (c.hay) {
+            e.comprobantes = (e.comprobantes || []).concat({ ts: Date.now(), monto: c.monto || '', coincide: !!c.coincide, banco: c.banco || '' }).slice(-10);
             if (!e.formEnviado) {
                 await sleep(1500);
                 await sendText(userId, (e.esEspanol === false ? 'To move forward, please fill out this form:\n📝 ' : 'Para avanzar, complete este formulario:\n📝 ') + FORM, 'ia');
@@ -1105,7 +1107,42 @@ async function tickProgramador() {
                 }
             } catch (err) { console.error('❌ Error programador:', err.message); }
         }
+        if (resumen.toca(resumenInfo, ahora)) {
+            resumenInfo.ultimoDia = resumen.diaEC(ahora); // se marca antes para no repetirlo si algo falla
+            store.guardar();
+            await enviarResumen(false).catch(err => console.error('❌ resumen:', err.message));
+        }
     } finally { tickEnCurso = false; }
+}
+
+// ── Resumen matutino para el dueño ─────────────────────────────────────────
+let resumenInfo = {};
+const soloNumero = (jid) => (jid || '').split('@')[0].split(':')[0];
+function esChatDelDueno(jid) {
+    if (!jid) return false;
+    const n = soloNumero(jid);
+    if (cfg.resumen.para.includes(n)) return true;
+    if (!sock || !sock.user) return false;
+    return n === soloNumero(sock.user.id) || (!!sock.user.lid && n === soloNumero(sock.user.lid));
+}
+async function enviarResumen(manual) {
+    const ahora = Date.now();
+    const { desde, hasta } = resumen.ventana(ahora);
+    const usarIA = cfg.ia.activa && !!(process.env.ANTHROPIC_API_KEY || ia.__clientePrueba);
+    const { texto, chats } = await resumen.generar(userStates, desde, hasta, usarIA);
+    console.log('📋 Resumen ' + (manual ? 'pedido' : 'matutino') + ': ' + chats.length + ' chats');
+    const destinos = cfg.resumen.para.length ? cfg.resumen.para.map(n => n + '@s.whatsapp.net') : (sock && sock.user ? [soloNumero(sock.user.id) + '@s.whatsapp.net'] : []);
+    for (const jid of destinos) {
+        try { await enviar(jid, { text: texto }, 'bot', null); }
+        catch (err) { console.error('❌ No se pudo enviar el resumen a ' + jid + ':', err.message); }
+    }
+    try {
+        await resumen.enviarEmail('Resumen Invitartes ' + resumen.diaEC(ahora) + ': ' + chats.length + (chats.length === 1 ? ' persona escribió' : ' personas escribieron'),
+            resumen.textoEmail(texto, chats, desde, hasta));
+    } catch (err) { console.error('❌ Correo del resumen:', err.message); }
+    // El chat consigo mismo no suena en el celular: aviso corto por ntfy.
+    if (!manual) await ia.notificar('Invitartes: resumen de anoche', chats.length + (chats.length === 1 ? ' persona escribió' : ' personas escribieron') + '. El resumen está en su WhatsApp' + (cfg.resumen.email ? ' y en su correo' : '') + '.');
+    return texto;
 }
 
 // ── Estado persistente ─────────────────────────────────────────────────────
@@ -1115,11 +1152,15 @@ function cargarEstado() {
         for (const [k, v] of Object.entries(data.userStates || {})) userStates.set(k, v);
         for (const [k, v] of Object.entries(data.seguimientoPersona || {})) seguimientoPersona.set(k, v);
         clienteContador = data.clienteContador || 0;
+        resumenInfo = data.resumen || {};
         console.log('💾 Estado cargado: ' + userStates.size + ' chats, contador ' + clienteContador);
     }
+    // Primer arranque con esta versión después de la hora del resumen: el primero sale mañana.
+    if (!resumenInfo.ultimoDia && Date.now() >= resumen.marcaDeHoy(Date.now())) resumenInfo.ultimoDia = resumen.diaEC(Date.now());
     store.registrar(() => ({
         version: 1,
         clienteContador,
+        resumen: resumenInfo,
         userStates: Object.fromEntries(userStates),
         seguimientoPersona: Object.fromEntries(seguimientoPersona),
     }));
@@ -1161,6 +1202,17 @@ async function manejarUpsert({ messages, type }) {
                 if (message.key.remoteJid === 'status@broadcast' || message.key.remoteJid?.endsWith('@newsletter')) continue;
                 const userId = message.key.remoteJid;
                 const phone = userId ? userId.replace('@s.whatsapp.net', '') : '';
+                // Chat del dueño (su propio número o el que recibe el resumen): no es un cliente.
+                if (esChatDelDueno(userId)) {
+                    if (idsPropios.has(message.key.id)) continue;
+                    const t = (message.message?.conversation || message.message?.extendedTextMessage?.text || '').trim().toLowerCase();
+                    if (t === 'resumen' && (type === 'notify' || message.key.fromMe)) enviarResumen(true).catch(err => console.error('❌ resumen:', err.message));
+                    continue;
+                }
+                if (!message.key.fromMe && message.pushName) {
+                    const est = userStates.get(userId);
+                    if (est && est.nombre !== message.pushName) est.nombre = message.pushName;
+                }
                 if (message.key.fromMe) {
                     // Mensajes que mandó el propio bot o la IA: no son del dueño.
                     if (idsPropios.has(message.key.id)) continue;
@@ -1177,7 +1229,7 @@ async function manejarUpsert({ messages, type }) {
                             seguimiento2Enviado: false, seguimiento3Enviado: false,
                             seguimiento4Enviado: false, seguimiento7dEnviado: false,
                             duenoAtendio: true, conversacionLibre: false,
-                            menuMapa: null, opcionesUsadas: [], intentoMenuB: 0
+                            menuMapa: null, opcionesUsadas: [], intentoMenuB: 0, creado: Date.now()
                         });
                     } else { e.duenoAtendio = true; }
                     e = userStates.get(userId);
@@ -1288,9 +1340,10 @@ async function manejarUpsert({ messages, type }) {
                         seguimiento2Enviado: false, seguimiento3Enviado: false,
                         seguimiento4Enviado: false, seguimiento7dEnviado: false,
                         duenoAtendio: false, conversacionLibre: false,
-                        menuMapa: null, opcionesUsadas: [], intentoMenuB: 0
+                        menuMapa: null, opcionesUsadas: [], intentoMenuB: 0, creado: Date.now()
                     });
                     estado = userStates.get(userId);
+                    if (message.pushName) estado.nombre = message.pushName;
                     registrarHistorial(userId, 'cliente', messageText);
                     console.log('\ud83c\udd95 Cliente #' + clienteContador + ' | ' + phone);
                     if (esKeywordGuia(messageText)) {
@@ -1446,7 +1499,8 @@ process.on('SIGTERM', () => { store.guardarAhora(); process.exit(0); });
 // Para el simulador de pruebas (test/simulador.js).
 module.exports = {
     _test: {
-        userStates, processingUsers, idsPropios, cargarEstado, tickProgramador, programarIA,
+        userStates, processingUsers, idsPropios, cargarEstado, tickProgramador, programarIA, enviarResumen,
+        getResumenInfo: () => resumenInfo,
         setSock: (s) => { sock = s; isConnected = true; },
         getContador: () => clienteContador,
         manejar: (...args) => manejarUpsert(...args),

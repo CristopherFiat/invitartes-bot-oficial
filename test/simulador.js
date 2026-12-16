@@ -11,6 +11,15 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'invitartes-sim-'))
 process.env.SLEEP_FACTOR = '0';
 process.env.NTFY_TOPIC = '';
 if (!REAL) process.env.ANTHROPIC_API_KEY = '';
+process.env.RESUMEN_EMAIL = 'dueno@ejemplo.com';
+process.env.RESEND_API_KEY = 'prueba';
+// Correos (Resend) y avisos (ntfy) se capturan aquí, no salen a internet.
+const correos = [];
+const fetchReal = global.fetch;
+global.fetch = async (url, opts) => {
+    if (String(url).startsWith('https://api.resend.com')) { correos.push(JSON.parse(opts.body)); return { ok: true, text: async () => '' }; }
+    return fetchReal(url, opts);
+};
 
 const ia = require('../ia');
 const store = require('../store');
@@ -41,6 +50,9 @@ if (!REAL) {
         messages: {
             async create(req) {
                 llamadasIA.push(req);
+                if (typeof req.system === 'string' && req.system.includes('resumen matutino')) {
+                    return { stop_reason: 'end_turn', content: [{ type: 'text', text: '*Resumen de anoche (18:00 a 07:00)*\n• IA: ' + req.messages[0].content.length + ' caracteres de datos' }] };
+                }
                 const ultimo = req.messages[req.messages.length - 2];
                 const tieneImagen = ultimo.content.some(b => b.type === 'image' || b.type === 'document');
                 const txt = ultimo.content.filter(b => b.type === 'text').map(b => b.text).join(' ').toLowerCase();
@@ -257,11 +269,55 @@ function fijarHoraEC(h, min = 0) {
     ok('Noche: responde sin insistir y la venta se retoma al día siguiente a las 10:00');
     fijarHoraEC(12);
 
-    // 8) Persistencia
+    // 8) Resumen matutino
+    const DUENO_JID = '593959639762@s.whatsapp.net';
+    const R = require('../resumen');
+    // Una clienta escribe de noche y manda comprobante; otro pide asesor.
+    const NOCHE = '593987000007';
+    fijarHoraEC(20);
+    await cliente(NOCHE, 'Hola'); await cliente(NOCHE, '2'); await esperar(200);
+    estado(NOCHE).nombre = 'Ana';
+    await cliente(NOCHE, '', { imagen: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+    await pasanTresMinutos(NOCHE);
+    if (!REAL) assert(estado(NOCHE).comprobantes && estado(NOCHE).comprobantes[0].monto === '$10.00', 'se guarda el comprobante para el resumen');
+    await cliente(MAD, 'ASESOR');
+    // Al día siguiente a las 7:00 sale solo, una vez.
+    const manana7 = ia.proximaHoraEC(Date.now(), 7) + 60 * 1000;
+    const delta7 = manana7 - realNow();
+    Date.now = () => realNow() + delta7;
+    const chats = R.recolectar(T.userStates, R.ventana(Date.now()).desde, Date.now());
+    const ana = chats.find(c => c.telefono === NOCHE), mad = chats.find(c => c.telefono === MAD);
+    assert(ana && mad && !chats.find(c => c.telefono === NOVIA), 'solo los chats desde las 18:00 de ayer');
+    if (!REAL) assert.strictEqual(ana.quedo, 'pago');
+    assert.strictEqual(mad.quedo, 'te_espera');
+    const basico = R.textoBasico(chats, R.ventana(Date.now()).desde, Date.now());
+    assert(basico.includes('*Resumen de anoche (18:00 a 07:01)*') && basico.includes('2 personas escribieron'), basico);
+    if (!REAL) assert(basico.includes('*Ana (Boda, +593987000007):*') && basico.includes('comprobante de $10.00'), basico);
+    assert(basico.includes('*Pendientes para hoy:*'));
+    console.log('\n━━━ Resumen sin IA ━━━\n' + basico);
+    const antesR = enviados.filter(m => m.jid === DUENO_JID).length;
+    await T.tickProgramador(); await esperar();
+    await T.tickProgramador(); await esperar();
+    const resumenes = enviados.filter(m => m.jid === DUENO_JID).slice(antesR);
+    assert.strictEqual(resumenes.length, 1, 'el resumen sale una sola vez por día');
+    assert(resumenes[0].texto.includes('Resumen de anoche'));
+    assert(!T.userStates.has(DUENO_JID), 'el chat del dueño no se trata como cliente');
+    assert.strictEqual(correos.length, 1, 'también va por correo');
+    assert(correos[0].to[0] === 'dueno@ejemplo.com' && correos[0].subject.includes('2 personas escribieron') && correos[0].text.includes('DETALLE POR CHAT'));
+    console.log('\n━━━ Resumen por WhatsApp ━━━\n' + resumenes[0].texto);
+    // Si escribe "resumen" en su propio chat, se lo manda en ese momento.
+    await T.manejar({ type: 'notify', messages: [{ key: { remoteJid: DUENO_JID, fromMe: true, id: 'OWNERR' }, messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: 'Resumen' } }] });
+    await esperar(100);
+    assert.strictEqual(enviados.filter(m => m.jid === DUENO_JID).length, antesR + 2, '"resumen" lo pide a cualquier hora');
+    assert(!T.userStates.has(DUENO_JID));
+    ok('Resumen: a las 7:00 por WhatsApp y correo, desde las 18:00 de ayer, una vez al día; "resumen" lo pide al momento');
+
+    // 9) Persistencia
     store.guardarAhora();
     const guardado = JSON.parse(fs.readFileSync(path.join(process.env.DATA_DIR, 'state.json'), 'utf8'));
     assert(guardado.userStates[NOVIA + '@s.whatsapp.net'].historial.length > 3);
     assert.strictEqual(guardado.clienteContador, T.getContador());
+    assert(guardado.resumen && guardado.resumen.ultimoDia, 'recuerda el día del último resumen');
     ok('Estado guardado en disco (sobrevive a deploys)');
 
     console.log('\nTodas las pruebas pasaron' + (REAL ? ' (con Claude real)' : ' (IA simulada)') + '.');
