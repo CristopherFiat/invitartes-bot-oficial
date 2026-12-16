@@ -1014,7 +1014,8 @@ function iaDisponible(e, ahora = Date.now()) {
 // El cliente escribió: si nadie le responde en IA_ESPERA_MIN minutos, contesta la IA.
 function programarIA(userId, e) {
     if (!iaDisponible(e)) return;
-    if (!e.iaDue) e.iaDue = Date.now() + cfg.ia.esperaMin * 60 * 1000;
+    // Cada mensaje nuevo del cliente corre la espera: si escribe en varios mensajes seguidos, la IA contesta todo junto.
+    e.iaDue = Math.max(e.iaDue || 0, Date.now() + cfg.ia.esperaMin * 60 * 1000);
     store.guardar();
 }
 // Le pasa el chat al dueño: la IA se calla en este chat y le avisa al celular.

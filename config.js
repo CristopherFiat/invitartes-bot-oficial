@@ -19,7 +19,7 @@ module.exports = {
     ia: {
         activa: process.env.IA_ACTIVA !== '0',
         modelo: process.env.IA_MODELO || 'claude-haiku-5-5',
-        esperaMin: num(process.env.IA_ESPERA_MIN, 3),          // minutos sin respuesta antes de que conteste la IA
+        esperaMin: num(process.env.IA_ESPERA_MIN, 1),          // minutos sin respuesta antes de que conteste la IA
         pausaDuenoHoras: num(process.env.IA_PAUSA_HORAS, 12),  // horas que la IA se calla cuando usted escribe
         horaInicio: horaIni,                                   // 8
         horaFin: isNaN(horaFin) ? 24 : horaFin,                // 24 = medianoche
