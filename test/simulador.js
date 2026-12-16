@@ -129,6 +129,9 @@ function fijarHoraEC(h, min = 0) {
         assert.strictEqual(req.messages[req.messages.length - 1].role, 'system');
         assert(req.messages[req.messages.length - 1].content.includes('primera respuesta'), 'se presenta la primera vez');
         assert(req.messages[req.messages.length - 1].content.includes('Banco Pichincha'));
+        const sis = req.system[0].text;
+        assert(sis.includes('Recomiende un paquete') && sis.includes('Cierre con alternativa') && sis.includes('reservas por mes'), 'reglas de cierre en el prompt');
+        assert(!/quedan \d+ cupos/.test(sis), 'no inventa cupos');
         for (let i = 1; i < req.messages.length - 1; i++) assert.notStrictEqual(req.messages[i].role, req.messages[i - 1].role, 'roles alternados');
     }
     assert.strictEqual(estado(NOVIA).historial.at(-1).rol, 'ia', 'respondió la IA');

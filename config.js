@@ -27,6 +27,11 @@ module.exports = {
         maxHistorial: num(process.env.IA_MAX_HISTORIAL, 60),
     },
 
+    ventas: {
+        // Máximo de reservas por mes que la IA puede mencionar como urgencia. 0: dice "número limitado" sin cifra.
+        reservasPorMes: num(process.env.RESERVAS_POR_MES, 0),
+    },
+
     ntfy: {
         url: (process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/$/, ''),
         canal: process.env.NTFY_TOPIC || '',

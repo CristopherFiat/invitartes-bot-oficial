@@ -20,6 +20,7 @@ La primera vez que arranque con el volumen hay que **escanear el QR una vez** (a
 | `IA_HORARIO` | `8-24` | Horario de la IA (hora de Ecuador) |
 | `IA_HORA_SOLO_RESPONDER` | `22` | Desde esta hora la IA solo responde, sin empujar la venta |
 | `NAVIDAD_HASTA` | `2026-12-20` | Último día de precios navideños |
+| `RESERVAS_POR_MES` | número (opcional) | Si lo pone, la IA dice "aceptamos máximo N reservas por mes"; si no, dice "número limitado" sin cifra |
 | `IA_ACTIVA` | `0` para apagarla | Interruptor de emergencia |
 
 Precios, políticas y datos bancarios están en `config.js` (los bancos también se pueden cambiar con `BANCO_ECUADOR`, `BANCO_MEXICO`, `BANCO_INTERNACIONAL`).
