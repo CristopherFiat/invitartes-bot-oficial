@@ -67,6 +67,7 @@ module.exports = {
         caracteristicas: 'https://invitartes.com/caracteristicas/',
         catalogo: 'https://invitartes.com/catalogo/',
         guia: 'https://drive.google.com/file/d/1HREPiYR6zb-eAIJqGZvLp-EJ3wM-AHgx/view?usp=sharing',
+        payphone: process.env.PAYPHONE_LINK || 'https://ppls.me/FD8yXDGNmRXBoikkByZQg',
         paypal: 'https://paypal.me/CristopherAlvarezG?locale.x=es_XC&country.x=EC',
     },
 
@@ -95,7 +96,9 @@ module.exports = {
     // Datos para pagar el abono. Puede sobrescribirlos con variables de entorno.
     bancos: {
         ecuador: process.env.BANCO_ECUADOR ||
-            'Banco Pichincha\nCuenta: 2216652652\nCédula: 1104753122\nTitular: ALVAREZ GRANDA, GUIDO CRISTOPHER',
+            'Banco Pichincha\nCuenta: 2216652652\nCédula: 1104753122\nTitular: ALVAREZ GRANDA, GUIDO CRISTOPHER' +
+            '\n\nO con tarjeta de crédito o débito por PayPhone: ' + (process.env.PAYPHONE_LINK || 'https://ppls.me/FD8yXDGNmRXBoikkByZQg') +
+            '\n(Es la única cuenta bancaria: no ofrezca otros bancos.)',
         mexico: process.env.BANCO_MEXICO ||
             'BBVA Bancomer\nNombre: Uriel Dominguez Rodriguez\nTarjeta de débito: 4152 3143 4224 4319\n(o por PayPal: https://paypal.me/CristopherAlvarezG)',
         internacional: process.env.BANCO_INTERNACIONAL ||

@@ -147,7 +147,8 @@ function getDatosBancarios(phone, esEspanol) {
     } else if (!esEspanol) {
         return 'We start with a deposit of *$10*.\n\nVia PayPal:\n\ud83d\udc49 ' + PAYPAL + '\n\nThe rest is paid at delivery. \ud83d\ude0a';
     }
-    return '\ud83c\udfe6 *Banco Pichincha*\n\ud83d\udcb3 Cuenta: *2216652652*\n\ud83e\udeb6 C\u00e9dula: *1104753122*\n\ud83d\udc64 Titular: *ALVAREZ GRANDA, GUIDO CRISTOPHER*';
+    return '\ud83c\udfe6 *Banco Pichincha*\n\ud83d\udcb3 Cuenta: *2216652652*\n\ud83e\udeb6 C\u00e9dula: *1104753122*\n\ud83d\udc64 Titular: *ALVAREZ GRANDA, GUIDO CRISTOPHER*' +
+        '\n\n\ud83d\udcb3 O con tarjeta por PayPhone:\n\ud83d\udc49 ' + cfg.links.payphone;
 }
 // México: muestra los precios en pesos (los textos de paquetes están en USD).
 function localizarPrecios(texto, phone) {
