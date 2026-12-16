@@ -40,6 +40,16 @@ module.exports = {
         email: (process.env.RESUMEN_EMAIL || '').trim(),
         resendKey: process.env.RESEND_API_KEY || '',
         emailDe: process.env.RESUMEN_EMAIL_DE || 'Bot Invitartes <onboarding@resend.dev>',
+        // Resumen del día por correo (hora de Ecuador). Cuenta desde las 7:00 de ese día.
+        horaNoche: Number((process.env.RESUMEN_NOCHE_HORA || '21:00').split(':')[0]),
+        minutoNoche: Number((process.env.RESUMEN_NOCHE_HORA || '21:00').split(':')[1] || 0),
+    },
+
+    // Cuando la IA atiende un chat: correo al terminar y seguimientos propios.
+    atencion: {
+        cierreMin: num(process.env.ATENCION_CIERRE_MIN, 30),  // minutos sin mensajes para dar por terminada la atención
+        seguimientoDias: (process.env.IA_SEGUIMIENTO_DIAS || '1,3,7,30').split(',').map(Number).filter(n => n > 0),
+        horaSeguimiento: [9, 20],                              // los seguimientos salen entre 9:00 y 20:00 (Ecuador)
     },
 
     ventas: {
@@ -75,7 +85,7 @@ module.exports = {
         },
         navidad: {
             // Solo invitaciones navideñas, Ecuador/USD.
-            hasta: process.env.NAVIDAD_HASTA || '2026-12-20', // inclusive
+            hasta: process.env.NAVIDAD_HASTA || '2026-12-15', // inclusive. Cristopher la quitó el 16/12/2026.
             descuento: '35%',
             essential: 56, deluxe: 69, elite: 85,
             entrega: '24 a 48 horas',

@@ -191,17 +191,18 @@ function registrarHistorial(jid, rol, texto, extra) {
     const max = cfg.ia.maxHistorial;
     if (e.historial.length > max) e.historial.splice(0, e.historial.length - max);
     if (rol !== 'cliente' && texto && texto.includes(FORM)) e.formEnviado = true;
+    if (rol === 'cliente' || rol === 'dueno') e.segIA = null;
     store.guardar();
 }
-async function enviar(jid, contenido, rol, textoHistorial) {
+async function enviar(jid, contenido, rol, textoHistorial, extra) {
     if (!sock) return;
     const messageId = generateMessageIDV2(sock.user?.id);
     recordarIdPropio(messageId);
     await sock.sendMessage(jid, contenido, { messageId });
-    registrarHistorial(jid, rol || 'bot', textoHistorial);
+    registrarHistorial(jid, rol || 'bot', textoHistorial, extra);
 }
-async function sendText(jid, text, rol) {
-    await enviar(jid, { text }, rol, text);
+async function sendText(jid, text, rol, extra) {
+    await enviar(jid, { text }, rol, text, extra);
 }
 async function sendImage(jid, url, caption, rol) {
     if (!sock) return;
@@ -232,7 +233,7 @@ async function enviarBienvenida(userId) {
             '1\ufe0f\u20e3 Quiero invitaciones para mis XV a\u00f1os \ud83d\udc51\n' +
             '2\ufe0f\u20e3 Quiero invitaciones para Boda \ud83d\udc8d\n' +
             '3\ufe0f\u20e3 Quiero invitaciones para otro evento \u2728\n' +
-            '4\ufe0f\u20e3 Quiero una invitaci\u00f3n navide\u00f1a \ud83c\udf84\n\n' +
+            (ia.navidadVigente(Date.now()) ? '4\ufe0f\u20e3 Quiero una invitaci\u00f3n navide\u00f1a \ud83c\udf84\n' : '') + '\n' +
             '\u270d\ufe0f Escriba solo el n\u00famero para continuar.'
         );
     } catch (err) { console.error('\u274c Error bienvenida:', err.message); }
@@ -248,7 +249,7 @@ async function enviarBienvenidaIngles(userId) {
             '1\ufe0f\u20e3 I need invitations for a Wedding \ud83d\udc8d\n' +
             '2\ufe0f\u20e3 I need invitations for a Sweet 15 \ud83d\udc51\n' +
             '3\ufe0f\u20e3 I need invitations for another event \u2728\n' +
-            '4\ufe0f\u20e3 I want a Christmas invitation \ud83c\udf84\n\n' +
+            (ia.navidadVigente(Date.now()) ? '4\ufe0f\u20e3 I want a Christmas invitation \ud83c\udf84\n' : '') + '\n' +
             '\u270d\ufe0f Type only the number to continue.'
         );
     } catch (err) { console.error('\u274c Error bienvenida ingl\u00e9s:', err.message); }
@@ -263,7 +264,7 @@ async function enviarMenuRepetido(userId) {
             '1\ufe0f\u20e3 Quiero invitaciones para mis XV a\u00f1os \ud83d\udc51\n' +
             '2\ufe0f\u20e3 Quiero invitaciones para Boda \ud83d\udc8d\n' +
             '3\ufe0f\u20e3 Quiero invitaciones para otro evento \u2728\n' +
-            '4\ufe0f\u20e3 Quiero una invitaci\u00f3n navide\u00f1a \ud83c\udf84\n\n' +
+            (ia.navidadVigente(Date.now()) ? '4\ufe0f\u20e3 Quiero una invitaci\u00f3n navide\u00f1a \ud83c\udf84\n' : '') + '\n' +
             '\u270d\ufe0f Escriba solo el n\u00famero para continuar.'
         );
     } catch (err) { console.error('\u274c Error men\u00fa repetido:', err.message); }
@@ -1060,11 +1061,16 @@ async function ejecutarIA(userId, e) {
             await sendText(userId, texto, 'ia');
         }
         try { await sock.sendPresenceUpdate('paused', userId); } catch {}
-        if (res.mensajes.length) e.iaYaRespondio = true;
+        if (res.mensajes.length) {
+            e.iaYaRespondio = true;
+            if (!e.atencionIA) e.atencionIA = { desde: (indiceInicioAtencion(historial)), inicio: Date.now() };
+        }
+        if (res.detener_seguimientos) e.sinSeguimientos = 'el cliente ya decidió (compró, dijo que no o pidió que no le escriban)';
         e.respondioPostSecuencia = true; // la IA respondió: no van los seguimientos programados
         const ultimoCliente = [...historial].reverse().find(h => h.rol === 'cliente');
         const c = res.comprobante || {};
         if (c.hay) {
+            e.sinSeguimientos = 'mandó comprobante';
             e.comprobantes = (e.comprobantes || []).concat({ ts: Date.now(), monto: c.monto || '', coincide: !!c.coincide, banco: c.banco || '' }).slice(-10);
             if (!e.formEnviado) {
                 await sleep(1500);
@@ -1089,6 +1095,85 @@ async function ejecutarIA(userId, e) {
         store.guardar();
     }
 }
+// El cliente escribió algo que no es una opción del menú: lo atiende la IA (si está disponible).
+// El menú sigue activo: si después escribe un número, el flujo tradicional continúa.
+function iaAtiendeFueraDeMenu(userId, estado) {
+    if (!iaDisponible(estado)) return false;
+    programarIA(userId, estado);
+    return true;
+}
+// Desde cuándo cuenta la atención: el primer mensaje del cliente que la IA respondió ahora.
+function indiceInicioAtencion(historial) {
+    const desde = indiceUltimaRespuesta(historial.slice(0, -1));
+    const primero = historial.find((h, i) => i > desde && h.rol === 'cliente');
+    return primero ? primero.ts : Date.now();
+}
+// Momento del seguimiento del día N: misma hora que la atención, entre 9:00 y 20:00 (si no, a las 10:00).
+function horaSeguimiento(base, dias) {
+    const t = base + dias * 24 * 60 * 60 * 1000;
+    const { h } = ia.horaEcuador(t);
+    const [ini, fin] = cfg.atencion.horaSeguimiento;
+    if (h >= ini && h < fin) return t;
+    return ia.proximaHoraEC(t, 10);
+}
+// La IA terminó de atender (30 min sin mensajes): correo a Cristopher y seguimientos de la IA.
+async function cerrarAtencion(userId, e, ahora) {
+    const at = e.atencionIA;
+    e.atencionIA = null;
+    const humanoTomo = (e.iaPausadaHasta && e.iaPausadaHasta > ahora) || e.pasadoACristopher;
+    if (!humanoTomo && !e.sinSeguimientos && cfg.atencion.seguimientoDias.length) {
+        const dias = cfg.atencion.seguimientoDias;
+        const idx = e.retoma ? 1 : 0; // si atendió de noche, la retoma de mañana ya cuenta como el día 1
+        if (idx < dias.length) e.segIA = { base: ahora, dias, idx, proximo: horaSeguimiento(ahora, dias[idx]) };
+    }
+    store.guardar();
+    if (!cfg.resumen.email) return;
+    try {
+        const usarIA = cfg.ia.activa && !!(process.env.ANTHROPIC_API_KEY || ia.__clientePrueba);
+        const { asunto, cuerpo } = await resumen.textoAtencion(userId, e, at.desde, usarIA);
+        await resumen.enviarEmail(asunto, cuerpo);
+        console.log('📧 Atención cerrada y enviada por correo: ' + userId);
+    } catch (err) { console.error('❌ Correo de atención:', err.message); }
+}
+// Seguimiento de la IA (día 1, 3, 7, 30): mensaje corto que escribe Claude con el contexto del chat.
+async function enviarSeguimientoIA(userId, e, ahora) {
+    const sg = e.segIA;
+    const dia = sg.dias[sg.idx];
+    sg.idx++;
+    if (sg.idx < sg.dias.length) sg.proximo = horaSeguimiento(sg.base, sg.dias[sg.idx]);
+    else e.segIA = null;
+    store.guardar();
+    const phone = userId.replace('@s.whatsapp.net', '');
+    const pais = paisDe(phone, e);
+    processingUsers.set(userId, Date.now());
+    try {
+        const res = await ia.responder({
+            historial: e.historial || [], imagenes: {}, seguimientoDia: dia,
+            pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
+            formEnviado: !!e.formEnviado, primeraVezIA: false, esEspanol: e.esEspanol !== false,
+            promo7d: e.promo7d || null,
+        }, ahora);
+        if (res.detener_seguimientos) { e.segIA = null; e.sinSeguimientos = 'la IA vio que el cliente ya decidió'; }
+        else {
+            for (const texto of res.mensajes.slice(0, 1)) {
+                if ((e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) || e.pasadoACristopher) return;
+                await sendText(userId, texto, 'ia', { seguimiento: dia });
+                console.log('🔁 Seguimiento IA día ' + dia + ': ' + userId);
+            }
+        }
+    } catch (err) { console.error('❌ Seguimiento IA:', err.message); }
+    finally { processingUsers.delete(userId); store.guardar(); }
+}
+async function enviarResumenNoche() {
+    const ahora = Date.now();
+    const { desde, hasta } = resumen.ventanaDia(ahora);
+    const usarIA = cfg.ia.activa && !!(process.env.ANTHROPIC_API_KEY || ia.__clientePrueba);
+    const { texto, chats } = await resumen.generar(userStates, desde, hasta, usarIA, true);
+    await resumen.enviarEmail('Invitartes · Resumen del día ' + resumen.diaEC(ahora) + ': ' + chats.length + (chats.length === 1 ? ' persona escribió' : ' personas escribieron'),
+        resumen.textoEmail(texto, chats, desde, hasta));
+    console.log('📋 Resumen del día por correo: ' + chats.length + ' chats');
+}
+
 // Reloj: cada 20 s revisa seguimientos y respuestas pendientes de la IA.
 let tickEnCurso = false;
 async function tickProgramador() {
@@ -1105,12 +1190,25 @@ async function tickProgramador() {
                     if (processingUsers.has(userId)) continue;
                     await ejecutarIA(userId, e);
                 }
+                if (e.atencionIA && !e.iaDue && !processingUsers.has(userId)) {
+                    const ult = (e.historial || [])[e.historial.length - 1];
+                    if (!ult || ahora - ult.ts >= cfg.atencion.cierreMin * 60 * 1000) await cerrarAtencion(userId, e, ahora);
+                }
+                if (e.segIA && ahora >= e.segIA.proximo && !processingUsers.has(userId)) {
+                    if (!iaDisponible(e, ahora) || e.sinSeguimientos) { e.segIA = null; store.guardar(); }
+                    else if (ia.enHorario(ahora) && !ia.esNoche(ahora)) await enviarSeguimientoIA(userId, e, ahora);
+                }
             } catch (err) { console.error('❌ Error programador:', err.message); }
         }
         if (resumen.toca(resumenInfo, ahora)) {
             resumenInfo.ultimoDia = resumen.diaEC(ahora); // se marca antes para no repetirlo si algo falla
             store.guardar();
             await enviarResumen(false).catch(err => console.error('❌ resumen:', err.message));
+        }
+        if (resumen.tocaNoche(resumenInfo, ahora)) {
+            resumenInfo.ultimoDiaNoche = resumen.diaEC(ahora);
+            store.guardar();
+            await enviarResumenNoche().catch(err => console.error('❌ resumen del día:', err.message));
         }
     } finally { tickEnCurso = false; }
 }
@@ -1157,6 +1255,7 @@ function cargarEstado() {
     }
     // Primer arranque con esta versión después de la hora del resumen: el primero sale mañana.
     if (!resumenInfo.ultimoDia && Date.now() >= resumen.marcaDeHoy(Date.now())) resumenInfo.ultimoDia = resumen.diaEC(Date.now());
+    if (!resumenInfo.ultimoDiaNoche && Date.now() >= resumen.marcaNoche(Date.now())) resumenInfo.ultimoDiaNoche = resumen.diaEC(Date.now());
     store.registrar(() => ({
         version: 1,
         clienteContador,
@@ -1236,6 +1335,7 @@ async function manejarUpsert({ messages, type }) {
                     // El dueño escribió: se pausan la IA (12 h) y los seguimientos de este chat.
                     e.iaPausadaHasta = Date.now() + cfg.ia.pausaDuenoHoras * 60 * 60 * 1000;
                     e.iaDue = null; e.retoma = null; e.pasadoACristopher = false;
+                    e.segIA = null; e.sinSeguimientos = 'usted tomó la conversación';
                     const txtDueno = message.message?.conversation || message.message?.extendedTextMessage?.text ||
                         message.message?.imageMessage?.caption || (message.message?.imageMessage ? '[Imagen]' : '[Mensaje]');
                     registrarHistorial(userId, 'dueno', txtDueno);
@@ -1375,6 +1475,7 @@ async function manejarUpsert({ messages, type }) {
                         processingUsers.set(userId, Date.now());
                         estado.esEspanol = false; estado.paso = 'bienvenida_en';
                         enviarBienvenidaIngles(userId).catch(err => { console.error(err.message); processingUsers.delete(userId); });
+                    } else if (iaAtiendeFueraDeMenu(userId, estado)) {
                     } else {
                         processingUsers.set(userId, Date.now());
                         enviarPreguntaIdioma(userId).catch(err => { console.error(err.message); processingUsers.delete(userId); });
@@ -1387,10 +1488,11 @@ async function manejarUpsert({ messages, type }) {
                         processingUsers.set(userId, Date.now()); estado.paso = 'en_secuencia';
                         const t = opciones[msgNorm];
                         enviarSecuencia(userId, false, t, phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
-                    } else if (msgNorm === '4') {
+                    } else if (msgNorm === '4' && ia.navidadVigente(Date.now())) {
                         processingUsers.set(userId, Date.now());
                         estado.paso = 'en_secuencia'; estado.esNavidad = true;
                         enviarSecuencia(userId, false, 'otro', phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
+                    } else if (iaAtiendeFueraDeMenu(userId, estado)) {
                     } else {
                         processingUsers.set(userId, Date.now());
                         enviarBienvenidaIngles(userId).catch(err => { console.error(err.message); processingUsers.delete(userId); });
@@ -1404,7 +1506,7 @@ async function manejarUpsert({ messages, type }) {
                         processingUsers.set(userId, Date.now());
                         estado.tipoEvento = tipo; estado.paso = 'guia_puente';
                         enviarPuenteEmocional(userId, tipo, estado.esEspanol !== false).catch(err => { console.error(err.message); processingUsers.delete(userId); });
-                    }
+                    } else iaAtiendeFueraDeMenu(userId, estado);
                     continue;
                 }
                 if (estado.paso === 'guia_permiso') {
@@ -1414,13 +1516,14 @@ async function manejarUpsert({ messages, type }) {
                     } else if (msgNorm === '2') {
                         await sendText(userId, '\u00a1Perfecto! Disfruta la gu\u00eda y si m\u00e1s adelante necesitas algo, aqu\u00ed estamos. \ud83d\udc9b');
                         estado.conversacionLibre = true; estado.paso = 'libre';
-                    }
+                    } else iaAtiendeFueraDeMenu(userId, estado);
                     continue;
                 }
                 if (estado.paso === 'flujoB_menu') {
                     if (estado.menuMapa && estado.menuMapa.find(o => o.num === msgNorm)) {
                         estado.intentoMenuB = 0;
                         await manejarOpcionMenuB(userId, msgNorm, estado.esEspanol !== false, phone);
+                    } else if (iaAtiendeFueraDeMenu(userId, estado)) {
                     } else {
                         estado.intentoMenuB = (estado.intentoMenuB || 0) + 1;
                         if (estado.intentoMenuB === 1) {
@@ -1454,10 +1557,11 @@ async function manejarUpsert({ messages, type }) {
                         const t = opciones[msgNorm];
                         if (t === 'xv') enviarSecuenciaXV(userId, phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
                         else enviarSecuencia(userId, true, t, phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
-                    } else if (msgNorm === '4') {
+                    } else if (msgNorm === '4' && ia.navidadVigente(Date.now())) {
                         processingUsers.set(userId, Date.now());
                         estado.esEspanol = true; estado.paso = 'en_secuencia'; estado.esNavidad = true;
                         enviarSecuencia(userId, true, 'otro', phone).catch(err => { console.error(err.message); processingUsers.delete(userId); });
+                    } else if (iaAtiendeFueraDeMenu(userId, estado)) {
                     } else {
                         estado.intentoMenu = (estado.intentoMenu || 0) + 1;
                         processingUsers.set(userId, Date.now());
@@ -1499,7 +1603,7 @@ process.on('SIGTERM', () => { store.guardarAhora(); process.exit(0); });
 // Para el simulador de pruebas (test/simulador.js).
 module.exports = {
     _test: {
-        userStates, processingUsers, idsPropios, cargarEstado, tickProgramador, programarIA, enviarResumen,
+        userStates, processingUsers, idsPropios, cargarEstado, tickProgramador, programarIA, enviarResumen, enviarResumenNoche,
         getResumenInfo: () => resumenInfo,
         setSock: (s) => { sock = s; isConnected = true; },
         getContador: () => clienteContador,

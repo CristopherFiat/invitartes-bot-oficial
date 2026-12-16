@@ -50,14 +50,17 @@ if (!REAL) {
         messages: {
             async create(req) {
                 llamadasIA.push(req);
-                if (typeof req.system === 'string' && req.system.includes('resumen matutino')) {
-                    return { stop_reason: 'end_turn', content: [{ type: 'text', text: '*Resumen de anoche (18:00 a 07:00)*\n• IA: ' + req.messages[0].content.length + ' caracteres de datos' }] };
+                if (typeof req.system === 'string') { // resúmenes (mañana, noche, atención)
+                    const tit = req.system.includes('resumen matutino') ? '*Resumen de anoche (18:00 a 07:00)*' : req.system.includes('final del día') ? '*Resumen del día (07:00 a 21:00)*' : 'La clienta preguntó por el Élite y quedó en pensarlo.';
+                    return { stop_reason: 'end_turn', content: [{ type: 'text', text: tit + '\n• IA: ' + req.messages[0].content.length + ' caracteres de datos' }] };
                 }
                 const ultimo = req.messages[req.messages.length - 2];
                 const tieneImagen = ultimo.content.some(b => b.type === 'image' || b.type === 'document');
                 const txt = ultimo.content.filter(b => b.type === 'text').map(b => b.text).join(' ').toLowerCase();
                 let r = { mensajes: ['Le saluda el asistente de Invitartes 😊 Con gusto le ayudo.'], pasar_a_cristopher: false, motivo: '', comprobante: { hay: false, monto: '', fecha: '', banco: '', numero: '', coincide: false, observacion: '' } };
                 if (tieneImagen) r = { ...r, mensajes: ['¡Recibido! 🙌 Lo estamos verificando y le confirmamos enseguida.'], comprobante: { hay: true, monto: '$10.00', fecha: '08/12/2026', banco: 'Banco Pichincha', numero: '123456', coincide: true, observacion: '' } };
+                if (txt.includes('ya contraté')) r = { ...r, mensajes: ['¡Gracias por avisarnos! Le deseamos un evento precioso 😊'], detener_seguimientos: true };
+                if (txt.includes('seguimiento del día')) r = { ...r, mensajes: ['¡Hola! 😊 ¿Pudo ver el ejemplo de boda que le compartimos?'] };
                 if (txt.includes('descuento')) r = { ...r, mensajes: ['Déjeme consultarlo con Cristopher y le confirmo enseguida 😊'], pasar_a_cristopher: true, motivo: 'Pide descuento extra' };
                 return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(r) }] };
             },
@@ -178,18 +181,25 @@ function fijarHoraEC(h, min = 0) {
     ok('XV: pasadas las 12 h la IA vuelve a responder');
     mostrar('XV años', XV, 0);
 
-    // 3) Cena de empresa navideña, el cliente escribe en plena secuencia
+    // 3) Cena de empresa: la promo navideña ya terminó; escribe algo fuera del menú y luego elige; escribe en plena secuencia
     const NAV = '593987000003';
     await cliente(NAV, 'Hola, es para la cena navideña de la empresa');
-    const p = cliente(NAV, '4');
+    assert(!de(NAV)[0].includes('navide'), 'el menú ya no ofrece la invitación navideña');
+    await cliente(NAV, '¿Hacen invitaciones para empresas?');
+    assert(estado(NAV).iaDue && !de(NAV).some(t => t.includes('Por favor elija una de las siguientes')), 'fuera del menú lo atiende la IA, no el menú repetido');
+    await pasanTresMinutos(NAV);
+    assert.strictEqual(estado(NAV).historial.at(-1).rol, 'ia');
+    await cliente(NAV, '4');
+    assert(!de(NAV).some(t => t.includes('$56')), 'sin precios navideños');
+    const p = cliente(NAV, '3');
     await cliente(NAV, 'Somos 150 personas, ¿cuánto sale?');
     await p; await esperar(300);
+    assert(estado(NAV).secuenciaCompleta, 'si después elige del menú, el flujo tradicional sigue');
     assert(!de(NAV).some(t => t.includes('asesores se comunicar')), '"150 personas" ya no activa el asesor');
-    assert(de(NAV).some(t => t.includes('~$85~ *$56*')), 'tachado correcto de WhatsApp');
     assert(estado(NAV).respondioPostSecuencia && estado(NAV).iaDue, 'el mensaje durante la secuencia no se pierde');
     await pasanTresMinutos(NAV);
     assert.strictEqual(estado(NAV).historial.at(-1).rol, 'ia');
-    ok('Navidad: el mensaje en plena secuencia lo responde la IA; "personas" ya no llama al asesor');
+    ok('Sin Navidad: el menú no la ofrece; lo que no es del menú lo atiende la IA y el menú sigue funcionando');
     await cliente(NAV, '¿Me hacen un descuento adicional si pago hoy?');
     await pasanTresMinutos(NAV);
     iaOk(estado(NAV).pasadoACristopher, 'pide descuento => pasa a Cristopher');
@@ -305,8 +315,9 @@ function fijarHoraEC(h, min = 0) {
     assert.strictEqual(resumenes.length, 1, 'el resumen sale una sola vez por día');
     assert(resumenes[0].texto.includes('Resumen de anoche'));
     assert(!T.userStates.has(DUENO_JID), 'el chat del dueño no se trata como cliente');
-    assert.strictEqual(correos.length, 1, 'también va por correo');
-    assert(correos[0].to[0] === 'dueno@ejemplo.com' && correos[0].subject.includes('2 personas escribieron') && correos[0].text.includes('DETALLE POR CHAT'));
+    const correosResumen = correos.filter(c => c.subject.startsWith('Resumen Invitartes'));
+    assert.strictEqual(correosResumen.length, 1, 'también va por correo');
+    assert(correosResumen[0].to[0] === 'dueno@ejemplo.com' && correosResumen[0].subject.includes('2 personas escribieron') && correosResumen[0].text.includes('DETALLE POR CHAT'));
     console.log('\n━━━ Resumen por WhatsApp ━━━\n' + resumenes[0].texto);
     // Si escribe "resumen" en su propio chat, se lo manda en ese momento.
     await T.manejar({ type: 'notify', messages: [{ key: { remoteJid: DUENO_JID, fromMe: true, id: 'OWNERR' }, messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: 'Resumen' } }] });
@@ -315,7 +326,60 @@ function fijarHoraEC(h, min = 0) {
     assert(!T.userStates.has(DUENO_JID));
     ok('Resumen: a las 7:00 por WhatsApp y correo, desde las 18:00 de ayer, una vez al día; "resumen" lo pide al momento');
 
-    // 9) Persistencia
+    // 9) Atención de la IA: correo al terminar y seguimientos día 1, 3, 7, 30
+    const irA = (ts) => { const d = ts - realNow(); Date.now = () => realNow() + d; };
+    const SEG = '593987000008';
+    irA(R.marcaDeHoy(Date.now()) + 4 * 3600 * 1000); // 11:00
+    await cliente(SEG, 'Hola'); await cliente(SEG, '2'); await esperar(200);
+    estado(SEG).nombre = 'Lucía';
+    await cliente(SEG, '¿Puedo poner la canción de nuestra boda?');
+    await pasanTresMinutos(SEG);
+    assert(estado(SEG).atencionIA, 'empieza la atención de la IA');
+    const nCorreos = correos.length;
+    await T.tickProgramador(); await esperar();
+    assert.strictEqual(correos.length, nCorreos, 'no hay correo mientras la conversación sigue');
+    irA(Date.now() + 31 * 60 * 1000);
+    await T.tickProgramador(); await esperar(100);
+    const correoAt = correos.slice(nCorreos).find(c => c.subject.includes('Chat atendido por la IA'));
+    assert(correoAt && correoAt.subject.includes('Lucía') && correoAt.text.includes('Estado:') && correoAt.text.includes('CONVERSACIÓN') && correoAt.text.includes('Puedo poner la canción de nuestra boda'), 'correo al terminar la atención');
+    const sg = estado(SEG).segIA;
+    assert(sg && sg.dias.join() === '1,3,7,30' && sg.idx === 0, 'seguimientos de la IA programados');
+    const hSeg = ia.horaEcuador(sg.proximo).h;
+    assert(hSeg >= 9 && hSeg < 20 && sg.proximo - Date.now() > 23 * 3600 * 1000, 'el día 1 sale mañana en horario');
+    console.log('\n━━━ Correo de atención ━━━\nAsunto: ' + correoAt.subject + '\n' + correoAt.text.split('──────────')[0]);
+    // Día 1
+    irA(sg.proximo + 60 * 1000);
+    const nSeg = de(SEG).length;
+    await T.tickProgramador(); await esperar(100);
+    assert.strictEqual(de(SEG).length, nSeg + 1, 'sale el seguimiento del día 1');
+    assert.strictEqual(estado(SEG).historial.at(-1).seguimiento, 1);
+    if (!REAL) assert(JSON.stringify(llamadasIA.at(-1).messages).includes('seguimiento del día 1'), 'la IA sabe que es un seguimiento');
+    assert(estado(SEG).segIA.idx === 1 && ia.horaEcuador(estado(SEG).segIA.proximo).h >= 9, 'el siguiente es el día 3');
+    await T.tickProgramador(); await esperar();
+    assert.strictEqual(de(SEG).length, nSeg + 1, 'no se repite');
+    // Resumen del día (21:00, solo correo) con los seguimientos
+    irA(R.marcaNoche(Date.now()) + 60 * 1000);
+    const nC2 = correos.length;
+    await T.tickProgramador(); await esperar(100);
+    const noche = correos.slice(nC2).find(c => c.subject.includes('Resumen del día'));
+    assert(noche && noche.text.includes('Seguimientos de la IA enviados hoy:') && noche.text.includes('Lucía (+593987000008), día 1'), 'resumen del día por correo con seguimientos');
+    assert(!enviados.slice(-3).some(m => m.jid === DUENO_JID && m.texto.includes('Resumen del día')), 'el resumen del día va solo por correo');
+    console.log('\n━━━ Resumen del día (correo) ━━━\n' + noche.text.split('──────────')[0]);
+    // El cliente responde: se cancelan; si dice que ya contrató, no se reprograman
+    irA(Date.now() + 12 * 3600 * 1000);
+    await cliente(SEG, 'Gracias, ya contraté con otro');
+    assert(!estado(SEG).segIA, 'si el cliente escribe, se cancelan los seguimientos pendientes');
+    await pasanTresMinutos(SEG);
+    irA(Date.now() + 31 * 60 * 1000);
+    await T.tickProgramador(); await esperar(100);
+    iaOk(!estado(SEG).segIA && estado(SEG).sinSeguimientos, 'ya contrató => sin seguimientos');
+    // Si Cristopher toma el chat, la IA no hace seguimientos
+    await cliente(SEG, '¿Igual me pasan el catálogo?');
+    await dueno(SEG, 'Claro, aquí tiene');
+    assert(!estado(SEG).segIA && estado(SEG).sinSeguimientos === 'usted tomó la conversación');
+    ok('Atención: correo a los 30 min sin mensajes; seguimientos de la IA día 1-3-7-30 en horario; se detienen si contrató o si usted toma el chat; resumen del día a las 21:00 por correo');
+
+    // 10) Persistencia
     store.guardarAhora();
     const guardado = JSON.parse(fs.readFileSync(path.join(process.env.DATA_DIR, 'state.json'), 'utf8'));
     assert(guardado.userStates[NOVIA + '@s.whatsapp.net'].historial.length > 3);

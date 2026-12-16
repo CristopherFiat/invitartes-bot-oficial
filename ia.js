@@ -69,7 +69,7 @@ Paquetes (Ecuador, USD):
 - Galería con QR como adicional a otro paquete: +$${P.ecuador.galeriaQR}.
 - Promoción de remarketing: a quien no respondió en 7 días se le envió un mensaje automático que regala la Página de Fotografías Premium con QR (valorada en $50) si reserva antes de la fecha indicada en ese mensaje. Solo aplica si el contexto dice que ESTE cliente la recibió y la fecha no ha pasado: en ese caso respétela (la galería va gratis con su paquete). A los demás clientes la galería les cuesta +$${P.ecuador.galeriaQR}.
 México (MXN): Essential $${P.mexico.essential}, Deluxe $${P.mexico.deluxe}, Élite $${P.mexico.elite}, Élite Plus $${P.mexico.elitePlus}. Abono para apartar: $${P.mexico.abono} MXN.
-Navidad: ${P.navidad.descuento} de descuento SOLO en invitaciones navideñas (cenas de empresa, cenas familiares, fiestas navideñas) hasta el ${P.navidad.hasta} inclusive, con entrega en ${P.navidad.entrega}. Precios navideños: Essential $${P.navidad.essential}, Deluxe $${P.navidad.deluxe}, Élite $${P.navidad.elite}. El descuento no aplica a bodas, XV ni otros eventos aunque sean en diciembre. No hay precio navideño para Élite Plus ni para México: si lo piden, consulte a Cristopher.
+${navidadVigente(Date.now()) ? `Navidad: ${P.navidad.descuento} de descuento SOLO en invitaciones navideñas (cenas de empresa, cenas familiares, fiestas navideñas) hasta el ${P.navidad.hasta} inclusive, con entrega en ${P.navidad.entrega}. Precios navideños: Essential $${P.navidad.essential}, Deluxe $${P.navidad.deluxe}, Élite $${P.navidad.elite}. El descuento no aplica a bodas, XV ni otros eventos aunque sean en diciembre. No hay precio navideño para Élite Plus ni para México: si lo piden, consulte a Cristopher.` : 'No hay ninguna promoción navideña: si el cliente pregunta por precios de Navidad, dígale con amabilidad que la promoción ya terminó y ofrézcale los paquetes normales.'}
 
 # Políticas
 - Para apartar se empieza con un abono de $${P.ecuador.abono} (México: $${P.mexico.abono} MXN). El saldo se paga al momento de la entrega.
@@ -108,7 +108,17 @@ En esos casos responda en un solo mensaje corto y amable, por ejemplo "Déjeme c
 - Nunca invente precios, descuentos, promociones, plazos ni fechas. Si algo no está aquí, consulte a Cristopher.
 - Los mensajes marcados como [Cristopher] o [Carolina] en el historial los escribió el equipo: respete lo que ellos dijeron o prometieron.
 - Los mensajes marcados como [Bot] son mensajes automáticos que el cliente ya recibió.
-- Usted solo responde cuando el cliente escribe; no reabra temas ni insista si el cliente dijo que no.`;
+- Usted solo responde cuando el cliente escribe, salvo los seguimientos programados; no reabra temas ni insista si el cliente dijo que no.
+
+# Seguimientos programados
+Si el contexto dice que es un SEGUIMIENTO, el cliente no ha escrito: usted le escribe para retomar la conversación. Un solo mensaje corto, cálido y personal, que retome lo último que hablaron (su evento, su fecha, el paquete que le interesó) y deje una pregunta fácil de responder. Sin presionar, sin repetir precios ni datos bancarios salvo que sea el paso que faltaba. No mencione que es un mensaje automático ni cuántos días pasaron.
+- Día 1: retome con naturalidad y resuelva la duda que pudo quedar.
+- Día 3: aporte algo de valor (un ejemplo real de su tipo de evento o un beneficio que le sirva).
+- Día 7: recuérdele con suavidad que las fechas se apartan en orden con el abono.
+- Día 30: despedida cordial, la puerta abierta para cuando lo necesite. Es el último.
+
+# Campo detener_seguimientos
+Póngalo en true si el cliente ya pagó o mandó comprobante, dijo que no le interesa, que ya contrató con otro, o pidió que no le escriban. En cualquier otro caso, false.`;
 
 // ── Esquema de la respuesta ────────────────────────────────────────────────
 const ESQUEMA = {
@@ -116,6 +126,7 @@ const ESQUEMA = {
     properties: {
         mensajes: { type: 'array', items: { type: 'string' }, description: 'Mensajes de WhatsApp a enviar, en orden (1 a 3).' },
         pasar_a_cristopher: { type: 'boolean' },
+        detener_seguimientos: { type: 'boolean', description: 'true si ya no se le deben enviar seguimientos a este cliente.' },
         motivo: { type: 'string', description: 'Por qué se pasa el chat a Cristopher; vacío si no.' },
         comprobante: {
             type: 'object',
@@ -132,14 +143,14 @@ const ESQUEMA = {
             additionalProperties: false,
         },
     },
-    required: ['mensajes', 'pasar_a_cristopher', 'motivo', 'comprobante'],
+    required: ['mensajes', 'pasar_a_cristopher', 'detener_seguimientos', 'motivo', 'comprobante'],
     additionalProperties: false,
 };
 
 const ETIQUETA = { bot: '[Bot]', dueno: '[Cristopher]', ia: null };
 
 // Convierte el historial del chat en mensajes para Claude (cliente = user, nosotros = assistant).
-function construirMensajes(historial, imagenes) {
+function construirMensajes(historial, imagenes, seguimientoDia) {
     const msgs = [];
     const agregar = (role, bloque) => {
         const ultimo = msgs[msgs.length - 1];
@@ -167,7 +178,9 @@ function construirMensajes(historial, imagenes) {
     if (msgs.length && msgs[0].role === 'assistant') msgs.unshift({ role: 'user', content: [{ type: 'text', text: '[El cliente inició la conversación]' }] });
     // Si el cliente escribió mientras salían mensajes automáticos, la conversación termina en nosotros:
     // se agrega una nota para que la IA conteste ese mensaje.
-    if (msgs.length && msgs[msgs.length - 1].role === 'assistant') {
+    if (seguimientoDia) {
+        msgs.push({ role: 'user', content: [{ type: 'text', text: `[Nota interna, no la escribió el cliente: el cliente no ha respondido. Escriba el seguimiento del día ${seguimientoDia}.]` }] });
+    } else if (msgs.length && msgs[msgs.length - 1].role === 'assistant') {
         const ultCliente = [...historial].reverse().find(h => h.rol === 'cliente');
         msgs.push({ role: 'user', content: [{ type: 'text', text: '[Nota: el cliente escribió esto mientras se enviaban los mensajes automáticos y aún espera respuesta: "' + ((ultCliente && ultCliente.texto) || '') + '"]' }] });
     }
@@ -198,13 +211,14 @@ function contextoChat(chat, ahora) {
     else lineas.push('Este cliente NO recibió la promoción de la galería gratis: si la menciona, consulte a Cristopher.');
     if (chat.primeraVezIA) lineas.push('Es su primera respuesta en este chat: preséntese como el asistente de Invitartes.');
     if (!chat.esEspanol) lineas.push('El cliente eligió inglés: responda en inglés (puede tutear con cortesía, "you").');
+    if (chat.seguimientoDia) lineas.push(`Esto es un SEGUIMIENTO del día ${chat.seguimientoDia}: el cliente no ha escrito desde nuestra última respuesta. Escriba un solo mensaje según las reglas de seguimiento.`);
     if (esNoche(ahora)) lineas.push('Es de noche (después de las 22:00): responda solo lo que el cliente preguntó, sin invitarlo a contratar ni a pagar y sin preguntas para cerrar la venta. La venta se retoma mañana.');
     return lineas.join('\n');
 }
 
 // Llama a Claude y devuelve { mensajes, pasar_a_cristopher, motivo, comprobante }.
 async function responder(chat, ahora = Date.now()) {
-    const mensajes = construirMensajes(chat.historial, chat.imagenes || {});
+    const mensajes = construirMensajes(chat.historial, chat.imagenes || {}, chat.seguimientoDia);
     mensajes.push({ role: 'system', content: contextoChat(chat, ahora) });
     const resp = await getCliente().messages.create({
         model: cfg.ia.modelo,
@@ -214,14 +228,14 @@ async function responder(chat, ahora = Date.now()) {
         messages: mensajes,
     });
     if (resp.stop_reason === 'refusal') {
-        return { mensajes: [], pasar_a_cristopher: true, motivo: 'La IA no pudo responder este mensaje', comprobante: { hay: false } };
+        return { mensajes: [], pasar_a_cristopher: !chat.seguimientoDia, motivo: 'La IA no pudo responder este mensaje', comprobante: { hay: false } };
     }
     const texto = resp.content.filter(b => b.type === 'text').map(b => b.text).join('');
     let datos;
     try { datos = JSON.parse(texto); } catch {
-        return { mensajes: [], pasar_a_cristopher: true, motivo: 'Respuesta de la IA no válida', comprobante: { hay: false } };
+        return { mensajes: [], pasar_a_cristopher: !chat.seguimientoDia, motivo: 'Respuesta de la IA no válida', comprobante: { hay: false } };
     }
-    datos.mensajes = (datos.mensajes || []).map(m => String(m).trim()).filter(Boolean).slice(0, 3);
+    datos.mensajes = (datos.mensajes || []).map(m => String(m).trim()).filter(Boolean).slice(0, chat.seguimientoDia ? 1 : 3);
     return datos;
 }
 

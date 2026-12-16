@@ -70,9 +70,9 @@ const PENDIENTE = {
 };
 
 // Resumen sin IA: se usa si no hay ANTHROPIC_API_KEY o si Claude falla.
-function textoBasico(chats, desde, hasta) {
+function textoBasico(chats, desde, hasta, noche) {
     const L = [];
-    L.push(`*Resumen de anoche (${hhmm(desde)} a ${hhmm(hasta)})*`);
+    L.push(`*${noche ? 'Resumen del día' : 'Resumen de anoche'} (${hhmm(desde)} a ${hhmm(hasta)})*`);
     if (!chats.length) { L.push('• Nadie escribió. 😴'); return L.join('\n'); }
     const nuevos = chats.filter(c => c.nuevo).length;
     L.push('• ' + chats.length + (chats.length === 1 ? ' persona escribió' : ' personas escribieron') + (nuevos ? ` (${nuevos} ${nuevos === 1 ? 'nueva' : 'nuevas'})` : '') + '.');
@@ -86,27 +86,27 @@ function textoBasico(chats, desde, hasta) {
     L.push('');
     L.push(pagos.length
         ? `*Ventas:* ${pagos.length} ${pagos.length === 1 ? 'comprobante' : 'comprobantes'} por verificar (` + pagos.map(c => c.comprobantes.map(x => x.monto || '?').join(' + ')).join(', ') + ')'
-        : '*Ventas:* ninguna anoche');
+        : '*Ventas:* ' + (noche ? 'ninguna hoy' : 'ninguna anoche'));
     const pend = chats.map(c => PENDIENTE[c.quedo](c.nombre || '+' + c.telefono));
-    L.push('*Pendientes para hoy:* ' + pend.join(', ') + '.');
+    L.push('*Pendientes para ' + (noche ? 'mañana' : 'hoy') + ':* ' + pend.join(', ') + '.');
     return L.join('\n');
 }
 
 // ── Resumen redactado por Claude ───────────────────────────────────────────
 const ROL = { cliente: 'Cliente', ia: 'IA', dueno: 'Cristopher', bot: 'Bot automático' };
-function transcripcion(c) {
+function transcripcion(c, max = 25) {
     const lineas = [];
     let botSeguidos = 0;
     for (const h of c.hist) {
         if (h.rol === 'bot') { botSeguidos++; continue; }
         if (botSeguidos) { lineas.push(`[${botSeguidos} mensajes automáticos del bot: menú, paquetes, precios]`); botSeguidos = 0; }
-        lineas.push(`${hhmm(h.ts)} ${ROL[h.rol] || h.rol}: ${(h.texto || '').replace(/\s+/g, ' ').slice(0, 280)}`);
+        lineas.push(`${hhmm(h.ts)} ${ROL[h.rol] || h.rol}${h.seguimiento ? ' (seguimiento día ' + h.seguimiento + ')' : ''}: ${(h.texto || '').replace(/\s+/g, ' ').slice(0, 280)}`);
     }
     if (botSeguidos) lineas.push(`[${botSeguidos} mensajes automáticos del bot]`);
-    return lineas.slice(-25).join('\n');
+    return lineas.slice(-max).join('\n');
 }
 
-const SISTEMA = `Usted escribe el resumen matutino del WhatsApp de Invitartes (invitaciones digitales, Loja, Ecuador) para su dueño, Cristopher.
+const SISTEMA_MANANA = `Usted escribe el resumen matutino del WhatsApp de Invitartes (invitaciones digitales, Loja, Ecuador) para su dueño, Cristopher.
 Escriba en español, tratándolo de "usted". Formato de WhatsApp: *negrita* con un asterisco, viñetas con "•", sin títulos con #, sin tablas. Breve: que se lea en un minuto recién despertado.
 
 Use exactamente esta estructura (es la que Cristopher aprobó):
@@ -120,7 +120,15 @@ Use exactamente esta estructura (es la que Cristopher aprobó):
 
 Use solo los datos que se le dan. No invente nombres, fechas, montos ni paquetes.`;
 
-async function textoConIA(chats, desde, hasta) {
+const SISTEMA_NOCHE = SISTEMA_MANANA
+    .replace('el resumen matutino', 'el resumen del final del día')
+    .replace('recién despertado', 'al final del día')
+    .replace('*Resumen de anoche (HH:MM a HH:MM)*', '*Resumen del día (HH:MM a HH:MM)*')
+    .replace('"ninguna anoche"', '"ninguna hoy"')
+    .replace('*Pendientes para hoy:*', '*Pendientes para mañana:*');
+const SISTEMA = SISTEMA_MANANA;
+
+async function textoConIA(chats, desde, hasta, noche) {
     const bloques = chats.slice(0, 30).map((c, i) => [
         `## Chat ${i + 1}: +${c.telefono}${c.nombre ? ' (' + c.nombre + ')' : ''}`,
         `Nuevo: ${c.nuevo ? 'sí' : 'no, ya había escrito antes'} · Evento elegido: ${c.evento || 'no eligió'} · Mensajes del cliente: ${c.mensajesCliente} · Respuestas de la IA: ${c.respuestasIA} · Respuestas de Cristopher: ${c.respuestasDueno}`,
@@ -131,7 +139,7 @@ async function textoConIA(chats, desde, hasta) {
     const resp = await ia.getCliente().messages.create({
         model: cfg.ia.modelo,
         max_tokens: 3000,
-        system: SISTEMA,
+        system: noche ? SISTEMA_NOCHE : SISTEMA_MANANA,
         output_config: { effort: 'low' },
         messages: [{
             role: 'user',
@@ -143,13 +151,75 @@ async function textoConIA(chats, desde, hasta) {
     return texto;
 }
 
-async function generar(userStates, desde, hasta, usarIA) {
+async function generar(userStates, desde, hasta, usarIA, noche) {
     const chats = recolectar(userStates, desde, hasta);
+    let texto = null, conIA = false;
     if (chats.length && usarIA) {
-        try { return { texto: await textoConIA(chats, desde, hasta), chats, conIA: true }; }
+        try { texto = await textoConIA(chats, desde, hasta, noche); conIA = true; }
         catch (err) { console.error('⚠️ Resumen con IA falló, se envía el básico:', err.message); }
     }
-    return { texto: textoBasico(chats, desde, hasta), chats, conIA: false };
+    if (!texto) texto = textoBasico(chats, desde, hasta, noche);
+    if (noche) texto += textoSeguimientos(userStates, desde, hasta);
+    return { texto, chats, conIA };
+}
+
+// Seguimientos de la IA: los que salieron en el periodo y los programados para las próximas 24 h.
+function textoSeguimientos(userStates, desde, hasta) {
+    const enviados = [], proximos = [];
+    for (const [jid, e] of userStates) {
+        const quien = (e.nombre ? e.nombre + ' ' : '') + '(+' + jid.replace(/@.*/, '') + ')';
+        for (const h of e.historial || []) if (h.seguimiento && h.ts >= desde && h.ts < hasta && h.rol === 'ia') enviados.push(`${quien}, día ${h.seguimiento}`);
+        if (e.segIA && e.segIA.proximo < hasta + 24 * UNA_HORA) proximos.push(`${quien}, día ${e.segIA.dias[e.segIA.idx]} a las ${hhmm(e.segIA.proximo)}`);
+    }
+    return '\n\n*Seguimientos de la IA enviados hoy:* ' + (enviados.length ? enviados.join('; ') : 'ninguno') +
+        '\n*Seguimientos programados para mañana:* ' + (proximos.length ? proximos.join('; ') : 'ninguno');
+}
+
+// ── Correo al terminar una atención de la IA ───────────────────────────────
+const SISTEMA_ATENCION = `Usted le informa a Cristopher, dueño de Invitartes (invitaciones digitales, Loja, Ecuador), cómo terminó una conversación de WhatsApp que atendió el asistente con IA. Escriba en español, de usted, en texto plano (sin markdown), de 3 a 6 líneas:
+Qué quería el cliente (evento, fecha, número de invitados si lo dijo).
+Qué se le respondió (lo esencial).
+En qué quedó y qué paquete le interesa, si se nota.
+Qué debería hacer Cristopher, si algo (verificar un pago, responder algo que la IA no pudo, nada).
+Use solo lo que está en la conversación. No invente.`;
+
+async function textoAtencion(jid, e, desde, usarIA) {
+    const hist = (e.historial || []).filter(h => h.ts >= desde);
+    const c = { hist };
+    const telefono = jid.replace(/@.*/, '');
+    const conversacion = transcripcion(c, 60);
+    let resumenIA = '';
+    if (usarIA) {
+        try {
+            const resp = await ia.getCliente().messages.create({
+                model: cfg.ia.modelo, max_tokens: 1000, system: SISTEMA_ATENCION, output_config: { effort: 'low' },
+                messages: [{ role: 'user', content: `Cliente: +${telefono}${e.nombre ? ' (' + e.nombre + ')' : ''}. Evento elegido en el menú: ${NOMBRE_EVENTO[e.tipoEvento] || 'ninguno'}.\n\n${conversacion}` }],
+            });
+            resumenIA = resp.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+        } catch (err) { console.error('⚠️ Resumen de atención con IA falló:', err.message); }
+    }
+    const comps = (e.comprobantes || []).filter(x => x.ts >= desde);
+    let estado;
+    if (comps.length) estado = 'Mandó comprobante de ' + comps.map(x => x.monto || '?').join(' y ') + (comps.every(x => x.coincide) ? '' : ' (el monto no coincide)') + '. Por verificar en el banco.';
+    else if (e.pasadoACristopher) estado = 'Necesita que usted lo atienda: ' + ((e.pasado && e.pasado.motivo) || 'la IA le pasó el chat') + '.';
+    else if (hist.some(h => h.rol === 'dueno')) estado = 'Usted tomó la conversación.';
+    else if (hist.length && hist[hist.length - 1].rol === 'cliente') estado = 'Su último mensaje quedó sin respuesta.';
+    else estado = 'Respondido. El cliente no ha vuelto a escribir.';
+    const seg = e.segIA ? 'Seguimientos de la IA programados: días ' + e.segIA.dias.slice(e.segIA.idx).join(', ') + ' (el próximo ' + ia.fechaLegible(e.segIA.proximo) + ').'
+        : (e.sinSeguimientos ? 'Sin seguimientos: ' + e.sinSeguimientos + '.' : 'Sin seguimientos programados.');
+    const quien = (e.nombre ? e.nombre + ' ' : '') + '(+' + telefono + ')';
+    const asunto = `Invitartes · Chat atendido por la IA: ${quien}${NOMBRE_EVENTO[e.tipoEvento] ? ' · ' + NOMBRE_EVENTO[e.tipoEvento] : ''}`;
+    const cuerpo = [
+        (resumenIA ? resumenIA + '\n' : ''),
+        'Estado: ' + estado,
+        seg,
+        'WhatsApp: https://wa.me/' + telefono,
+        '',
+        '──────────',
+        'CONVERSACIÓN (' + ia.fechaLegible(desde) + ' en adelante, hora de Ecuador)',
+        conversacion,
+    ].join('\n');
+    return { asunto, cuerpo, estado };
 }
 
 // ¿Toca enviar el resumen ahora? info = { ultimoDia } persistido en state.json.
@@ -191,4 +261,17 @@ function textoEmail(texto, chats, desde, hasta) {
     return L.join('\n');
 }
 
-module.exports = { enviarEmail, textoEmail, recolectar, textoBasico, generar, toca, ventana, diaEC, marcaDeHoy, SISTEMA };
+// ¿Toca el resumen del final del día? Solo por correo.
+function marcaNoche(ts) {
+    const { y, mes, dia } = ia.horaEcuador(ts);
+    return Date.UTC(y, mes, dia, cfg.resumen.horaNoche, cfg.resumen.minutoNoche, 0) + 5 * UNA_HORA;
+}
+function tocaNoche(info, ahora) {
+    if (!cfg.resumen.activo || !cfg.resumen.email) return false;
+    if (ahora < marcaNoche(ahora)) return false;
+    return info.ultimoDiaNoche !== diaEC(ahora);
+}
+// Ventana del día: desde la hora del resumen de la mañana (7:00) hasta ahora.
+function ventanaDia(ahora) { return { desde: marcaDeHoy(ahora), hasta: ahora }; }
+
+module.exports = { textoAtencion, tocaNoche, ventanaDia, marcaNoche, textoSeguimientos, enviarEmail, textoEmail, recolectar, textoBasico, generar, toca, ventana, diaEC, marcaDeHoy, SISTEMA };
