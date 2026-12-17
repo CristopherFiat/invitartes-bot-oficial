@@ -1249,7 +1249,7 @@ async function enviarValor(userId, e, ahora, tipo = 'valor') {
             promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
         }, ahora);
         let enviados = 0;
-        for (const texto of res.mensajes.slice(0, tipo === 'propuesta' ? 4 : 2)) {
+        for (const texto of res.mensajes.slice(0, tipo === 'propuesta' ? 5 : 2)) {
             if ((e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) || e.pasadoACristopher) return;
             if (enviados++) await sleep(Math.min(1500 + texto.length * 25, 6000));
             await sendText(userId, texto, 'ia', { seguimiento: tipo });
@@ -1449,7 +1449,8 @@ async function startBot() {
         logger: pino({ level: 'silent' }),
         printQRInTerminal: true,
         browser: ['Invitartes Bot', 'Chrome', '1.0.0'],
-        generateHighQualityLinkPreview: false,
+        generateHighQualityLinkPreview: true, // vista previa con la imagen del sobre (necesita link-preview-js y jimp)
+        options: { timeout: 8000 },
         getMessage: async () => ({ conversation: '' }),
         shouldSyncHistoryMessage: (h) => h.syncType === proto.Message.HistorySyncNotification.HistorySyncType.ON_DEMAND,
         retryRequestDelayMs: 0,
