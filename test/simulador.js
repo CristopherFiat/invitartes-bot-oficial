@@ -65,7 +65,7 @@ if (!REAL) {
                 if (txt.includes('acordado con el cliente')) r = { ...r, mensajes: ['¡Hola! 😊 Quedamos en escribirle hoy, ¿cómo va la organización de su boda?'] };
                 if (txt.includes('mi graduación')) r = { ...r, mensajes: ['¡Hola! Le saluda Invitartes 😊 ¡Qué lindo, una graduación! ¿Para qué fecha es?'] };
                 if (txt.includes('mensaje de valor')) r = { ...r, mensajes: ['Le cuento todo lo que puede tener su invitación de XV ✨ ¿Le gustaría ver un modelito?'] };
-                if (txt.includes('propuesta completa')) r = { ...r, mensajes: ['Le comparto dos modelitos ✨', 'Paquetes…', 'Abonito… ¿Tiene alguna pregunta? 😊'] };
+                if (txt.includes('propuesta completa')) r = { ...r, mensajes: ['*Ejemplo 1 de XV años:*', '*Ejemplo 2 de XV años:*', 'Paquetes…', 'Abonito…', '¿Tiene alguna pregunta? Estamos para servirle ✨'] };
                 if (txt.includes('descuento')) r = { ...r, mensajes: ['Déjeme consultarlo con Cristopher y le confirmo enseguida 😊'], pasar_a_cristopher: true, motivo: 'Pide descuento extra' };
                 return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(r) }] };
             },
@@ -117,7 +117,7 @@ const argComp = process.argv.find(a => a.startsWith('--comprobante='));
 // Hora fija de día para que la IA esté en horario (12:00 Ecuador).
 const realNow = Date.now;
 function fijarHoraEC(h, min = 0) {
-    const d = new Date(); const base = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h + 5, min);
+    const d = new Date(realNow() - 5 * 3600 * 1000); const base = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h + 5, min); // fecha de Ecuador
     const delta = base - realNow();
     Date.now = () => realNow() + delta;
 }
@@ -487,7 +487,7 @@ function fijarHoraEC(h, min = 0) {
         irA(estado(VAL).propuestaDue + 1000);
         if (!ia.enHorario(Date.now()) || ia.esNoche(Date.now())) { await T.tickProgramador(); irA(estado(VAL).propuestaDue + 1000); }
         await T.tickProgramador(); await esperar(100);
-        assert.strictEqual(de(VAL).length, nP + 3, 'propuesta completa en 3 mensajes');
+        assert.strictEqual(de(VAL).length, nP + 5, 'propuesta completa en 5 mensajes');
         assert(estado(VAL).propuestaEnviada && !estado(VAL).propuestaDue);
         // Solo una vez por chat
         await cliente(VAL, 'mmm');

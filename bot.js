@@ -1124,10 +1124,30 @@ async function ejecutarIA(userId, e) {
         try { await sock.sendPresenceUpdate('paused', userId); } catch {}
         if (res.mensajes.length) {
             // Si la IA hizo una pregunta y el cliente aún no conoce los paquetes: a los 5 min sin respuesta, mensaje de valor.
-            const ultimoIA = res.mensajes[res.mensajes.length - 1];
-            if (!e.valorEnviado && ultimoIA.includes('?') && !yaRecibioPaquetes(e) && !res.pasar_a_cristopher) e.valorDue = Date.now() + cfg.atencion.valorMin * 60 * 1000;
+            if (!e.valorEnviado && res.mensajes.some(m => m.includes('?')) && !yaRecibioPaquetes(e) && !res.pasar_a_cristopher) e.valorDue = Date.now() + cfg.atencion.valorMin * 60 * 1000;
             e.iaYaRespondio = true;
             if (!e.atencionIA) e.atencionIA = { desde: (indiceInicioAtencion(historial)), inicio: Date.now() };
+            // Si no contesta en unos segundos: "¿Tiene alguna pregunta?" en un mensaje aparte (una vez por atención).
+            const inicioAt = e.atencionIA.inicio;
+            if (cfg.atencion.dudaSeg > 0 && e.esEspanol !== false && !res.pasar_a_cristopher && !ia.esNoche(Date.now()) &&
+                (e.dudaAtencion !== inicioAt || yaTieneInfoCompleta(e)) && !res.mensajes.some(m => /alguna (otra )?pregunta/i.test(m))) {
+                const marca = e.historial.length;
+                setTimeout(async () => {
+                    try {
+                        const ult = (e.historial || [])[e.historial.length - 1];
+                        // Solo si nadie escribió nada desde la respuesta de la IA.
+                        if (!ult || ult.rol !== 'ia' || e.historial.length !== marca || !iaDisponible(e) || processingUsers.has(userId)) return;
+                        if (e.dudaAtencion === inicioAt && !yaTieneInfoCompleta(e)) return;
+                        // Si el cliente se despidió ("muchas gracias", "ok", "listo"), no se insiste: siguen los seguimientos.
+                        const ultCliente = [...e.historial].reverse().find(h => h.rol === 'cliente');
+                        if (ultCliente && esDespedida(ultCliente.texto)) return;
+                        const otra = (e.historial || []).some(h => h.rol === 'ia' && /alguna pregunta\?/i.test(h.texto || ''));
+                        e.dudaAtencion = inicioAt;
+                        const cara = Math.random() < 0.5 ? '✨' : '😊';
+                        await sendText(userId, (otra ? '¿Tiene alguna otra pregunta? Estamos para servirle ' : '¿Tiene alguna pregunta? Estamos para servirle ') + cara, 'ia');
+                    } catch (err) { console.error('❌ Pregunta de dudas:', err.message); }
+                }, cfg.atencion.dudaSeg * 1000);
+            }
         }
         if (res.detener_seguimientos) e.sinSeguimientos = 'el cliente ya decidió (compró, dijo que no o pidió que no le escriban)';
         if (res.recontactar && res.recontactar.hay) await agendarRecontacto(userId, e, res.recontactar);
@@ -1220,8 +1240,10 @@ async function enviarSeguimientoIA(userId, e, ahora) {
         }, ahora);
         if (res.detener_seguimientos) { e.segIA = null; e.sinSeguimientos = 'la IA vio que el cliente ya decidió'; }
         else {
-            for (const texto of res.mensajes.slice(0, 1)) {
+            let n = 0;
+            for (const texto of res.mensajes.slice(0, 2)) {
                 if ((e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) || e.pasadoACristopher) return;
+                if (n++) await sleep(Math.min(1500 + texto.length * 25, 6000));
                 await sendText(userId, texto, 'ia', { seguimiento: dia });
                 console.log('🔁 Seguimiento IA día ' + dia + ': ' + userId);
                 if (!e.segIA) e.cierreFinal = Date.now() + cfg.atencion.diasCierreFinal * 24 * 60 * 60 * 1000;
@@ -1230,6 +1252,12 @@ async function enviarSeguimientoIA(userId, e, ahora) {
     } catch (err) { console.error('❌ Seguimiento IA:', err.message); }
     finally { processingUsers.delete(userId); store.guardar(); }
 }
+// Ya tiene paquetes y cómo empezar: desde ahí la pregunta de dudas puede ir después de cada respuesta.
+const esDespedida = (t) => {
+    const x = String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    return x.length < 60 && !x.includes('?') && /\b(gracias|ok|okey|okay|vale|listo|perfecto|entendido|de acuerdo|lo pienso|lo voy a pensar|despues le escribo|luego le escribo|bendiciones|chao|adios)\b/.test(x);
+};
+const yaTieneInfoCompleta = (e) => (yaRecibioPaquetes(e) || (e.historial || []).some(h => h.rol === 'ia' && /abonito|abono/i.test(h.texto || ''))) && !(e.comprobantes || []).length;
 const yaRecibioPaquetes = (e) => (e.historial || []).some(h => h.rol === 'bot' && (h.texto || '').includes('/caracteristicas/'));
 // tipo 'valor': 5 min sin responder la pregunta de la IA. tipo 'propuesta': tampoco respondió al de valor.
 async function enviarValor(userId, e, ahora, tipo = 'valor') {
@@ -1247,7 +1275,7 @@ async function enviarValor(userId, e, ahora, tipo = 'valor') {
             promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
         }, ahora);
         let enviados = 0;
-        for (const texto of res.mensajes.slice(0, tipo === 'propuesta' ? 3 : 1)) {
+        for (const texto of res.mensajes.slice(0, tipo === 'propuesta' ? 5 : 2)) {
             if ((e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) || e.pasadoACristopher) return;
             if (enviados++) await sleep(Math.min(1500 + texto.length * 25, 6000));
             await sendText(userId, texto, 'ia', { seguimiento: tipo });
@@ -1315,7 +1343,9 @@ async function enviarRecontacto(userId, e, ahora) {
             formEnviado: !!e.formEnviado, primeraVezIA: false, esEspanol: e.esEspanol !== false,
             promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
         }, ahora);
-        for (const texto of res.mensajes.slice(0, 1)) {
+        let n = 0;
+        for (const texto of res.mensajes.slice(0, 2)) {
+            if (n++) await sleep(Math.min(1500 + texto.length * 25, 6000));
             await sendText(userId, texto, 'ia', { seguimiento: 'acordado' });
             console.log('📅 Seguimiento acordado enviado: ' + userId);
         }
@@ -1445,7 +1475,8 @@ async function startBot() {
         logger: pino({ level: 'silent' }),
         printQRInTerminal: true,
         browser: ['Invitartes Bot', 'Chrome', '1.0.0'],
-        generateHighQualityLinkPreview: false,
+        generateHighQualityLinkPreview: true, // vista previa con la imagen del sobre (necesita link-preview-js y jimp)
+        options: { timeout: 8000 },
         getMessage: async () => ({ conversation: '' }),
         shouldSyncHistoryMessage: (h) => h.syncType === proto.Message.HistorySyncNotification.HistorySyncType.ON_DEMAND,
         retryRequestDelayMs: 0,
