@@ -217,6 +217,8 @@ async function enviar(jid, contenido, rol, textoHistorial, extra) {
     if (!sock) return;
     const messageId = generateMessageIDV2(sock.user?.id);
     recordarIdPropio(messageId);
+    // Los mensajes con el enlace del formulario van sin vista previa (la imagen del formulario no aporta).
+    if (typeof contenido.text === 'string' && contenido.text.includes(FORM)) contenido = { ...contenido, linkPreview: null };
     await sock.sendMessage(jid, contenido, { messageId });
     registrarHistorial(jid, rol || 'bot', textoHistorial, extra);
 }

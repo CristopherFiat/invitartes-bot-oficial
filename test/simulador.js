@@ -32,7 +32,7 @@ const fakeSock = {
     user: { id: '593959639762:1@s.whatsapp.net' },
     async sendMessage(jid, content, opts) {
         const texto = content.text || content.caption || (content.audio ? '[audio]' : '');
-        enviados.push({ jid, texto });
+        enviados.push({ jid, texto, sinVistaPrevia: content.linkPreview === null });
         // Como Baileys: el propio envío vuelve como evento 'append' con fromMe.
         setImmediate(() => T.manejar({ type: 'append', messages: [{ key: { remoteJid: jid, fromMe: true, id: opts.messageId }, messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: texto } }] }));
         return { key: { id: opts.messageId } };
@@ -536,6 +536,11 @@ function fijarHoraEC(h, min = 0) {
     iaOk(eA.iaDue, 'la IA le responde si usted no lo hace');
     delete fakeSock.fetchMessageHistory;
     ok('Clientes antiguos: sin menú y con contexto; si WhatsApp no da historial o falla, flujo normal de cliente nuevo');
+
+    const conForm = enviados.filter(m => (m.texto || '').includes('plataforma-administracion-eventos'));
+    assert(conForm.length && conForm.every(m => m.sinVistaPrevia), 'los mensajes con el formulario van sin vista previa');
+    assert(enviados.filter(m => (m.texto || '').includes('invitarts.com/') && !m.texto.includes('plataforma-administracion-eventos')).every(m => !m.sinVistaPrevia), 'los ejemplos sí llevan vista previa');
+    ok('El enlace del formulario va sin vista previa; los ejemplos con su imagen');
 
     console.log('\nTodas las pruebas pasaron' + (REAL ? ' (con Claude real)' : ' (IA simulada)') + '.');
     process.exit(0);
