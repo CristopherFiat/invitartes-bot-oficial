@@ -1138,9 +1138,13 @@ async function ejecutarIA(userId, e) {
                         // Solo si nadie escribió nada desde la respuesta de la IA.
                         if (!ult || ult.rol !== 'ia' || e.historial.length !== marca || !iaDisponible(e) || processingUsers.has(userId)) return;
                         if (e.dudaAtencion === inicioAt && !yaTieneInfoCompleta(e)) return;
+                        // Si el cliente se despidió ("muchas gracias", "ok", "listo"), no se insiste: siguen los seguimientos.
+                        const ultCliente = [...e.historial].reverse().find(h => h.rol === 'cliente');
+                        if (ultCliente && esDespedida(ultCliente.texto)) return;
                         const otra = (e.historial || []).some(h => h.rol === 'ia' && /alguna pregunta\?/i.test(h.texto || ''));
                         e.dudaAtencion = inicioAt;
-                        await sendText(userId, otra ? '¿Tiene alguna otra pregunta? Estamos para servirle ✨' : '¿Tiene alguna pregunta? Estamos para servirle ✨', 'ia');
+                        const cara = Math.random() < 0.5 ? '✨' : '😊';
+                        await sendText(userId, (otra ? '¿Tiene alguna otra pregunta? Estamos para servirle ' : '¿Tiene alguna pregunta? Estamos para servirle ') + cara, 'ia');
                     } catch (err) { console.error('❌ Pregunta de dudas:', err.message); }
                 }, cfg.atencion.dudaSeg * 1000);
             }
@@ -1249,6 +1253,10 @@ async function enviarSeguimientoIA(userId, e, ahora) {
     finally { processingUsers.delete(userId); store.guardar(); }
 }
 // Ya tiene paquetes y cómo empezar: desde ahí la pregunta de dudas puede ir después de cada respuesta.
+const esDespedida = (t) => {
+    const x = String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    return x.length < 60 && !x.includes('?') && /\b(gracias|ok|okey|okay|vale|listo|perfecto|entendido|de acuerdo|lo pienso|lo voy a pensar|despues le escribo|luego le escribo|bendiciones|chao|adios)\b/.test(x);
+};
 const yaTieneInfoCompleta = (e) => (yaRecibioPaquetes(e) || (e.historial || []).some(h => h.rol === 'ia' && /abonito|abono/i.test(h.texto || ''))) && !(e.comprobantes || []).length;
 const yaRecibioPaquetes = (e) => (e.historial || []).some(h => h.rol === 'bot' && (h.texto || '').includes('/caracteristicas/'));
 // tipo 'valor': 5 min sin responder la pregunta de la IA. tipo 'propuesta': tampoco respondió al de valor.
