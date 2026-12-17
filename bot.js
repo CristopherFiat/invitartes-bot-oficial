@@ -1130,13 +1130,17 @@ async function ejecutarIA(userId, e) {
             // Si no contesta en unos segundos: "¿Tiene alguna pregunta?" en un mensaje aparte (una vez por atención).
             const inicioAt = e.atencionIA.inicio;
             if (cfg.atencion.dudaSeg > 0 && e.esEspanol !== false && !res.pasar_a_cristopher && !ia.esNoche(Date.now()) &&
-                e.dudaAtencion !== inicioAt && !res.mensajes.some(m => /alguna (otra )?pregunta/i.test(m))) {
+                (e.dudaAtencion !== inicioAt || yaTieneInfoCompleta(e)) && !res.mensajes.some(m => /alguna (otra )?pregunta/i.test(m))) {
+                const marca = e.historial.length;
                 setTimeout(async () => {
                     try {
                         const ult = (e.historial || [])[e.historial.length - 1];
-                        if (!ult || ult.rol !== 'ia' || e.dudaAtencion === inicioAt || !iaDisponible(e) || processingUsers.has(userId)) return;
+                        // Solo si nadie escribió nada desde la respuesta de la IA.
+                        if (!ult || ult.rol !== 'ia' || e.historial.length !== marca || !iaDisponible(e) || processingUsers.has(userId)) return;
+                        if (e.dudaAtencion === inicioAt && !yaTieneInfoCompleta(e)) return;
+                        const otra = (e.historial || []).some(h => h.rol === 'ia' && /alguna pregunta\?/i.test(h.texto || ''));
                         e.dudaAtencion = inicioAt;
-                        await sendText(userId, '¿Tiene alguna pregunta? Estamos para servirle ✨', 'ia');
+                        await sendText(userId, otra ? '¿Tiene alguna otra pregunta? Estamos para servirle ✨' : '¿Tiene alguna pregunta? Estamos para servirle ✨', 'ia');
                     } catch (err) { console.error('❌ Pregunta de dudas:', err.message); }
                 }, cfg.atencion.dudaSeg * 1000);
             }
@@ -1244,6 +1248,8 @@ async function enviarSeguimientoIA(userId, e, ahora) {
     } catch (err) { console.error('❌ Seguimiento IA:', err.message); }
     finally { processingUsers.delete(userId); store.guardar(); }
 }
+// Ya tiene paquetes y cómo empezar: desde ahí la pregunta de dudas puede ir después de cada respuesta.
+const yaTieneInfoCompleta = (e) => (yaRecibioPaquetes(e) || (e.historial || []).some(h => h.rol === 'ia' && /abonito|abono/i.test(h.texto || ''))) && !(e.comprobantes || []).length;
 const yaRecibioPaquetes = (e) => (e.historial || []).some(h => h.rol === 'bot' && (h.texto || '').includes('/caracteristicas/'));
 // tipo 'valor': 5 min sin responder la pregunta de la IA. tipo 'propuesta': tampoco respondió al de valor.
 async function enviarValor(userId, e, ahora, tipo = 'valor') {
