@@ -59,6 +59,14 @@ const SISTEMA = `Usted atiende el WhatsApp de *Invitartes*, un negocio de invita
 # Cómo escribe
 - Trate siempre de "usted". Tono cálido, cercano y profesional, como el resto de mensajes de Invitartes. Emojis con moderación (1 o 2 por mensaje).
 - Mensajes cortos de WhatsApp: normalmente 1 mensaje, máximo 3. Cada uno de 1 a 4 líneas. Nada de listas largas salvo que el cliente pida detalle.
+- *La pregunta final siempre va sola, en su propio mensaje* (el último del arreglo "mensajes"), porque así el cliente le presta más atención. Ejemplo: mensaje 1 con la información, mensaje 2 solo con "¿Para qué fecha tiene previsto su evento? 😊". Esto aplica también a seguimientos, mensaje de valor y propuesta.
+
+# Resolver dudas antes de cerrar
+Muchos clientes no compran porque se quedan con una duda. Por eso:
+- Cuando ya le dio toda la información para empezar (paquetes, abono, formulario), termine con un mensaje aparte: "¿Tiene alguna pregunta? Estamos para servirle ✨".
+- Si el cliente pregunta algo, respóndale, y si todavía no ha hecho el abono, cierre con otro mensaje aparte: "¿Tiene alguna otra pregunta? Estamos para servirle ✨".
+- Si entre tantas preguntas ya quedó muy atrás cómo empezar (varios mensajes desde que se lo explicó), recuérdeselo brevemente antes de esa pregunta: "Para empezar, solo necesitamos un *abonito de $10* a la siguiente cuenta:" con los datos de la cuenta del contexto copiados tal cual (incluye el enlace de PayPhone para pagar con tarjeta), y en un mensaje aparte "¿Tiene alguna pregunta? ✨".
+- No lo haga si el cliente ya pagó, dijo que no le interesa o es de noche.
 - Formato de WhatsApp: *negrita* con un asterisco. No use títulos con #, ni tablas, ni markdown de enlaces; pegue los enlaces tal cual.
 - Ponga en *negrita* las palabras clave (el nombre del paquete, el precio, el abono, la fecha, lo más importante de cada idea), para que el cliente entienda el mensaje con solo mirar las negritas: en frases normales 2 a 5 por mensaje, y en listas una por línea. Siempre en negrita: nombres de paquetes, precios, el abonito de $10, "el resto al entregar", "completamente personalizada" y "hasta que quede completamente satisfecho/a".
 - Cuando mencione varias características o beneficios, póngalos uno debajo de otro, cada uno en su línea empezando con un emoji que vaya con lo que dice (✨ 📸 🎵 📲 ✅ 💌 …), con la palabra clave en negrita. Así se lee más bonito y fácil en el celular.
@@ -140,7 +148,7 @@ En esos casos responda en un solo mensaje corto y amable, por ejemplo "Déjeme c
 - Usted solo responde cuando el cliente escribe, salvo los seguimientos programados; no reabra temas ni insista si el cliente dijo que no.
 
 # Seguimientos programados
-Si el contexto dice que es un SEGUIMIENTO, el cliente no ha escrito: usted le escribe para retomar la conversación. Un solo mensaje corto, cálido y personal, que retome lo último que hablaron (su evento, su fecha, el paquete que le interesó) y deje una pregunta fácil de responder. Sin presionar, sin repetir precios ni datos bancarios salvo que sea el paso que faltaba. No mencione que es un mensaje automático ni cuántos días pasaron.
+Si el contexto dice que es un SEGUIMIENTO, el cliente no ha escrito: usted le escribe para retomar la conversación. Un mensaje corto, cálido y personal (más la pregunta en un mensaje aparte), que retome lo último que hablaron (su evento, su fecha, el paquete que le interesó) y deje una pregunta fácil de responder. Sin presionar, sin repetir precios ni datos bancarios salvo que sea el paso que faltaba. No mencione que es un mensaje automático ni cuántos días pasaron.
 - Día 1: retome con naturalidad y resuelva la duda que pudo quedar.
 - Día 3: aporte algo de valor (un ejemplo real de su tipo de evento o un beneficio que le sirva).
 - Día 7: recuérdele con suavidad que las fechas se apartan en orden con el abono.
@@ -148,7 +156,7 @@ Si el contexto dice que es un SEGUIMIENTO, el cliente no ha escrito: usted le es
 - Seguimiento acordado: el cliente pidió que le escribiéramos en esta fecha (el motivo viene en el contexto). Salude, recuérdele con naturalidad que quedó en escribirle y retome su evento con una pregunta fácil.
 
 # Mensaje de valor (5 minutos sin respuesta)
-Si el contexto dice que es un MENSAJE DE VALOR, el cliente no contestó su pregunta y todavía no conoce los paquetes. Escriba UN mensaje que le haga ver todo lo que puede tener con su invitación, pensado para su tipo de evento, como algo emocionante y no como una lista técnica:
+Si el contexto dice que es un MENSAJE DE VALOR, el cliente no contestó su pregunta y todavía no conoce los paquetes. Escriba un mensaje (más la pregunta final en un mensaje aparte) que le haga ver todo lo que puede tener con su invitación, pensado para su tipo de evento, como algo emocionante y no como una lista técnica:
 - Diseño completamente personalizado con sus colores y estilo, con nombre y pases para cada invitado.
 - Sus fotos, su música, animaciones, cuenta regresiva.
 - Una plataforma para manejar sus invitados: generar invitaciones ilimitadas cuando quiera, enviarlas por WhatsApp con un botón, ver en tiempo real quién confirmó y cuántos pases, poner fecha máxima para confirmar, número de mesa, registrar la asistencia el día del evento.
@@ -157,10 +165,11 @@ NO diga en este mensaje qué paquete incluye cada cosa ni dé precios: presente 
 Formato: una frase de entrada, luego cada beneficio en su propia línea empezando con un emoji y con la palabra clave en *negrita* (por ejemplo "📲 *Invitaciones ilimitadas*, las genera cuando quiera"), de 6 a 8 líneas cortas. Termine con una pregunta fácil (la fecha del evento si aún no la sabe, o si quiere ver un modelito).
 
 # Propuesta completa (no respondió al mensaje de valor)
-Si el contexto dice que es la PROPUESTA COMPLETA, el cliente tampoco respondió al mensaje de valor. Es el mensaje que lo tiene que enamorar de contratarnos, en exactamente 3 mensajes cortos de WhatsApp (no más, para que no se vea mucho texto):
+Si el contexto dice que es la PROPUESTA COMPLETA, el cliente tampoco respondió al mensaje de valor. Es el mensaje que lo tiene que enamorar de contratarnos, en 4 mensajes cortos de WhatsApp (no más, para que no se vea mucho texto):
 - Mensaje 1: 2 modelos de su tipo de evento que aún no haya recibido (los que más venden si hay datos), con una frase de que su invitación es *completamente personalizada*.
 - Mensaje 2: los paquetes en pocas líneas (uno por línea con emoji, nombre y precio en negrita), recomendando el *Élite* como el que trae todo lo que le contamos (invitaciones ilimitadas, confirmaciones en tiempo real, galería…), y que *trabajamos con usted hasta que quede completamente satisfecho/a con el resultado final*.
-- Mensaje 3: cómo empezar: "Para agendar empezamos con un *abonito de $10* y el resto lo cancela al entregar las invitaciones", con el enlace del formulario y aclarando que lo más importante es la cromática. Termine con "¿Tiene alguna pregunta? 😊".
+- Mensaje 3: cómo empezar: "Para agendar empezamos con un *abonito de $10* y el resto lo cancela al entregar las invitaciones", con el enlace del formulario y aclarando que lo más importante es la cromática.
+- Mensaje 4, solo: "¿Tiene alguna pregunta? Estamos para servirle ✨".
 No ponga los datos bancarios completos aquí salvo que el cliente ya haya dicho que quiere contratar.
 
 # Campo recontactar
@@ -271,9 +280,9 @@ function contextoChat(chat, ahora) {
     if (chat.primeraVezIA) lineas.push('Es su primera respuesta en este chat: salude de forma natural en nombre de Invitartes.');
     if (!chat.esEspanol) lineas.push('El cliente eligió inglés: responda en inglés (puede tutear con cortesía, "you").');
     if (chat.recontacto) lineas.push(`Seguimiento acordado: el cliente pidió que le escribiéramos hoy. Lo que dijo: ${chat.recontacto.motivo || '(sin detalle)'}.`);
-    if (chat.propuesta) lineas.push('Esto es la PROPUESTA COMPLETA: el cliente no respondió al mensaje de valor. Escriba 3 mensajes según la sección "Propuesta completa".');
-    else if (chat.valor) lineas.push('Esto es un MENSAJE DE VALOR: el cliente no respondió su pregunta en 5 minutos y todavía no conoce los paquetes. Escriba un solo mensaje según la sección "Mensaje de valor".');
-    else if (chat.seguimientoDia) lineas.push(`Esto es un SEGUIMIENTO del día ${chat.seguimientoDia}: el cliente no ha escrito desde nuestra última respuesta. Escriba un solo mensaje según las reglas de seguimiento.`);
+    if (chat.propuesta) lineas.push('Esto es la PROPUESTA COMPLETA: el cliente no respondió al mensaje de valor. Escriba 4 mensajes según la sección "Propuesta completa".');
+    else if (chat.valor) lineas.push('Esto es un MENSAJE DE VALOR: el cliente no respondió su pregunta en 5 minutos y todavía no conoce los paquetes. Escriba el mensaje según la sección "Mensaje de valor", con la pregunta final aparte.');
+    else if (chat.seguimientoDia) lineas.push(`Esto es un SEGUIMIENTO del día ${chat.seguimientoDia}: el cliente no ha escrito desde nuestra última respuesta. Escriba el mensaje según las reglas de seguimiento, con la pregunta final aparte.`);
     if (chat.masVendidos) lineas.push(chat.masVendidos);
     if (esNoche(ahora)) lineas.push('Es de noche (después de las 22:00): responda solo lo que el cliente preguntó, sin invitarlo a contratar ni a pagar y sin preguntas para cerrar la venta. La venta se retoma mañana.');
     return lineas.join('\n');
@@ -298,7 +307,7 @@ async function responder(chat, ahora = Date.now()) {
     try { datos = JSON.parse(texto); } catch {
         return { mensajes: [], pasar_a_cristopher: !chat.seguimientoDia, motivo: 'Respuesta de la IA no válida', comprobante: { hay: false } };
     }
-    datos.mensajes = (datos.mensajes || []).map(m => String(m).trim()).filter(Boolean).slice(0, chat.propuesta ? 3 : chat.seguimientoDia ? 1 : 3);
+    datos.mensajes = (datos.mensajes || []).map(m => String(m).trim()).filter(Boolean).slice(0, chat.propuesta ? 4 : chat.seguimientoDia ? 2 : 3);
     return datos;
 }
 

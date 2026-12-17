@@ -1220,8 +1220,10 @@ async function enviarSeguimientoIA(userId, e, ahora) {
         }, ahora);
         if (res.detener_seguimientos) { e.segIA = null; e.sinSeguimientos = 'la IA vio que el cliente ya decidió'; }
         else {
-            for (const texto of res.mensajes.slice(0, 1)) {
+            let n = 0;
+            for (const texto of res.mensajes.slice(0, 2)) {
                 if ((e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) || e.pasadoACristopher) return;
+                if (n++) await sleep(Math.min(1500 + texto.length * 25, 6000));
                 await sendText(userId, texto, 'ia', { seguimiento: dia });
                 console.log('🔁 Seguimiento IA día ' + dia + ': ' + userId);
                 if (!e.segIA) e.cierreFinal = Date.now() + cfg.atencion.diasCierreFinal * 24 * 60 * 60 * 1000;
@@ -1247,7 +1249,7 @@ async function enviarValor(userId, e, ahora, tipo = 'valor') {
             promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
         }, ahora);
         let enviados = 0;
-        for (const texto of res.mensajes.slice(0, tipo === 'propuesta' ? 3 : 1)) {
+        for (const texto of res.mensajes.slice(0, tipo === 'propuesta' ? 4 : 2)) {
             if ((e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) || e.pasadoACristopher) return;
             if (enviados++) await sleep(Math.min(1500 + texto.length * 25, 6000));
             await sendText(userId, texto, 'ia', { seguimiento: tipo });
@@ -1315,7 +1317,9 @@ async function enviarRecontacto(userId, e, ahora) {
             formEnviado: !!e.formEnviado, primeraVezIA: false, esEspanol: e.esEspanol !== false,
             promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
         }, ahora);
-        for (const texto of res.mensajes.slice(0, 1)) {
+        let n = 0;
+        for (const texto of res.mensajes.slice(0, 2)) {
+            if (n++) await sleep(Math.min(1500 + texto.length * 25, 6000));
             await sendText(userId, texto, 'ia', { seguimiento: 'acordado' });
             console.log('📅 Seguimiento acordado enviado: ' + userId);
         }

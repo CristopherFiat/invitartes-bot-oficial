@@ -117,7 +117,7 @@ const argComp = process.argv.find(a => a.startsWith('--comprobante='));
 // Hora fija de día para que la IA esté en horario (12:00 Ecuador).
 const realNow = Date.now;
 function fijarHoraEC(h, min = 0) {
-    const d = new Date(); const base = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h + 5, min);
+    const d = new Date(realNow() - 5 * 3600 * 1000); const base = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h + 5, min); // fecha de Ecuador
     const delta = base - realNow();
     Date.now = () => realNow() + delta;
 }
