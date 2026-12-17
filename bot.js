@@ -1124,10 +1124,22 @@ async function ejecutarIA(userId, e) {
         try { await sock.sendPresenceUpdate('paused', userId); } catch {}
         if (res.mensajes.length) {
             // Si la IA hizo una pregunta y el cliente aún no conoce los paquetes: a los 5 min sin respuesta, mensaje de valor.
-            const ultimoIA = res.mensajes[res.mensajes.length - 1];
-            if (!e.valorEnviado && ultimoIA.includes('?') && !yaRecibioPaquetes(e) && !res.pasar_a_cristopher) e.valorDue = Date.now() + cfg.atencion.valorMin * 60 * 1000;
+            if (!e.valorEnviado && res.mensajes.some(m => m.includes('?')) && !yaRecibioPaquetes(e) && !res.pasar_a_cristopher) e.valorDue = Date.now() + cfg.atencion.valorMin * 60 * 1000;
             e.iaYaRespondio = true;
             if (!e.atencionIA) e.atencionIA = { desde: (indiceInicioAtencion(historial)), inicio: Date.now() };
+            // Si no contesta en unos segundos: "¿Tiene alguna pregunta?" en un mensaje aparte (una vez por atención).
+            const inicioAt = e.atencionIA.inicio;
+            if (cfg.atencion.dudaSeg > 0 && e.esEspanol !== false && !res.pasar_a_cristopher && !ia.esNoche(Date.now()) &&
+                e.dudaAtencion !== inicioAt && !res.mensajes.some(m => /alguna (otra )?pregunta/i.test(m))) {
+                setTimeout(async () => {
+                    try {
+                        const ult = (e.historial || [])[e.historial.length - 1];
+                        if (!ult || ult.rol !== 'ia' || e.dudaAtencion === inicioAt || !iaDisponible(e) || processingUsers.has(userId)) return;
+                        e.dudaAtencion = inicioAt;
+                        await sendText(userId, '¿Tiene alguna pregunta? Estamos para servirle ✨', 'ia');
+                    } catch (err) { console.error('❌ Pregunta de dudas:', err.message); }
+                }, cfg.atencion.dudaSeg * 1000);
+            }
         }
         if (res.detener_seguimientos) e.sinSeguimientos = 'el cliente ya decidió (compró, dijo que no o pidió que no le escriban)';
         if (res.recontactar && res.recontactar.hay) await agendarRecontacto(userId, e, res.recontactar);
