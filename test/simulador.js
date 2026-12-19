@@ -156,11 +156,11 @@ function fijarHoraEC(h, min = 0) {
     }
     assert.strictEqual(estado(NOVIA).historial.at(-1).rol, 'ia', 'respondió la IA');
     ok('Novia: la IA responde a los 3 minutos, con su presentación');
-    // Seguimiento de 7 min ya no se envía porque el cliente escribió
+    // Seguimiento de 2 min ya no se envía porque el cliente escribió
     estado(NOVIA).seg.t1 = Date.now() - 1;
     const nNovia = de(NOVIA).length;
     await T.tickProgramador(); await esperar();
-    assert.strictEqual(de(NOVIA).length, nNovia, 'no se envía el seguimiento de 7 min');
+    assert.strictEqual(de(NOVIA).length, nNovia, 'no se envía el seguimiento de 2 min');
     ok('Novia: los seguimientos programados no salen porque ya hay conversación');
     mostrar('Novia', NOVIA, 0);
 
@@ -537,7 +537,7 @@ function fijarHoraEC(h, min = 0) {
     delete fakeSock.fetchMessageHistory;
     ok('Clientes antiguos: sin menú y con contexto; si WhatsApp no da historial o falla, flujo normal de cliente nuevo');
 
-    // 17) Desde el saludo de los 7 minutos atiende la IA (Carolina o Cisne)
+    // 17) Desde el saludo de los 2 minutos atiende la IA (Carolina o Cisne)
     const SAL = '593987000019';
     irA(R.marcaDeHoy(Date.now()) + 4 * 3600 * 1000);
     await cliente(SAL, 'Hola'); await esperar(100);
