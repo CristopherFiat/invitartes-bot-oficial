@@ -156,11 +156,11 @@ function fijarHoraEC(h, min = 0) {
     }
     assert.strictEqual(estado(NOVIA).historial.at(-1).rol, 'ia', 'respondió la IA');
     ok('Novia: la IA responde a los 3 minutos, con su presentación');
-    // Seguimiento de 7 min ya no se envía porque el cliente escribió
+    // Seguimiento de 2 min ya no se envía porque el cliente escribió
     estado(NOVIA).seg.t1 = Date.now() - 1;
     const nNovia = de(NOVIA).length;
     await T.tickProgramador(); await esperar();
-    assert.strictEqual(de(NOVIA).length, nNovia, 'no se envía el seguimiento de 7 min');
+    assert.strictEqual(de(NOVIA).length, nNovia, 'no se envía el seguimiento de 2 min');
     ok('Novia: los seguimientos programados no salen porque ya hay conversación');
     mostrar('Novia', NOVIA, 0);
 
@@ -536,6 +536,28 @@ function fijarHoraEC(h, min = 0) {
     iaOk(eA.iaDue, 'la IA le responde si usted no lo hace');
     delete fakeSock.fetchMessageHistory;
     ok('Clientes antiguos: sin menú y con contexto; si WhatsApp no da historial o falla, flujo normal de cliente nuevo');
+
+    // 17) Desde el saludo de los 2 minutos atiende la IA (Carolina o Cisne)
+    const SAL = '593987000019';
+    irA(R.marcaDeHoy(Date.now()) + 4 * 3600 * 1000);
+    await cliente(SAL, 'Hola'); await esperar(100);
+    await cliente(SAL, '2'); await esperar(800);
+    const eS = estado(SAL);
+    assert(eS.seg && eS.seg.t1, 'saludo programado');
+    irA(eS.seg.t1 + 1000);
+    await T.tickProgramador(); await esperar(100);
+    const saludoTxt = de(SAL).at(-1);
+    assert(/le saluda \*(Carolina|Cisne)\* de \*Invitartes\*/.test(saludoTxt), 'saluda Carolina o Cisne: ' + saludoTxt);
+    assert(eS.historial.at(-1).rol === 'ia' && eS.iaYaRespondio, 'el saludo cuenta como de la IA');
+    iaOk(eS.segIA && !eS.seg?.t3, 'los seguimientos siguientes son los de la IA');
+    irA(R.marcaDeHoy(Date.now()) + 5 * 3600 * 1000); // de día (los seguimientos usan el reloj real)
+    await cliente(SAL, 'Para junio');
+    await pasanTresMinutos(SAL);
+    if (!REAL) {
+        const ctx = JSON.stringify(llamadasIA.filter(r => typeof r.system !== 'string').at(-1).messages);
+        assert(/usted es \*(Carolina|Cisne)\* de Invitartes/.test(ctx) && ctx.includes('no salude ni se presente de nuevo'), 'la IA sabe quién saludó y no vuelve a saludar');
+    }
+    ok('Desde el saludo de Carolina/Cisne atiende la IA, sin volver a saludar');
 
     console.log('\nTodas las pruebas pasaron' + (REAL ? ' (con Claude real)' : ' (IA simulada)') + '.');
     process.exit(0);

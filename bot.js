@@ -525,7 +525,7 @@ async function quizInvalido(userId) {
         e.seguimiento3Enviado = false; e.seguimiento4Enviado = false;
         e.seguimiento7dEnviado = false;
         const phone = userId.replace('@s.whatsapp.net', '');
-        const personaInicial = (clienteContador % 2 === 0) ? 'carolina' : 'cristopher';
+        const personaInicial = (clienteContador % 2 === 0) ? 'carolina' : 'cisne';
         await enviarFlujoPaquetes(userId, true, e.quizEvento || 'boda', phone);
         programarSeguimientos(userId, true, phone, personaInicial);
     } else {
@@ -603,7 +603,7 @@ async function manejarQuizMenu(userId, msg) {
     if (!e) return;
     const t = msg.trim();
     const phone = userId.replace('@s.whatsapp.net', '');
-    const personaInicial = (clienteContador % 2 === 0) ? 'carolina' : 'cristopher';
+    const personaInicial = (clienteContador % 2 === 0) ? 'carolina' : 'cisne';
 
     const lanzarSeguimientos = () => {
         e.secuenciaCompleta = true; e.respondioPostSecuencia = false;
@@ -695,7 +695,7 @@ async function manejarQuizMenu2(userId, msg) {
     if (!e) return;
     const t = msg.trim();
     const phone = userId.replace('@s.whatsapp.net', '');
-    const personaInicial = (clienteContador % 2 === 0) ? 'carolina' : 'cristopher';
+    const personaInicial = (clienteContador % 2 === 0) ? 'carolina' : 'cisne';
 
     const lanzarSeguimientos = () => {
         e.secuenciaCompleta = true; e.respondioPostSecuencia = false;
@@ -777,13 +777,22 @@ function programarSeguimientos(userId, esEspanol, phone, personaInicial) {
     e.seg = {
         persona: personaInicial,
         esEspanol,
-        t1: now.getTime() + 7 * 60 * 1000,
-        t2: now.getTime() + 14 * 60 * 1000,
+        t1: now.getTime() + 2 * 60 * 1000,
+        t2: now.getTime() + 7 * 60 * 1000,
         t3: now.getTime() + Math.max(horaSiguiente.getTime() - now.getTime(), 60000),
         t7: now.getTime() + Math.max(siete1145.getTime() - now.getTime(), 60000),
     };
     store.guardar();
 }
+// Nombres con los que se presenta el equipo en los chats (se intercalan).
+// Con qué nombre se presentó el equipo en este chat (si ya se presentó).
+function personaDelChat(e) {
+    if (e.persona) return nombrePersona(e.persona);
+    const h = [...(e.historial || [])].reverse().find(x => x.rol !== 'cliente' && /le saluda \*?(Carolina|Cisne|Cristopher)\*?/i.test(x.texto || ''));
+    return h ? h.texto.match(/le saluda \*?(Carolina|Cisne|Cristopher)\*?/i)[1] : null;
+}
+const nombrePersona = (p) => (p === 'carolina' ? 'Carolina' : 'Cisne');
+const otraPersona = (p) => (p === 'carolina' ? 'cisne' : 'carolina');
 async function procesarSeguimientos(userId, e, ahora) {
     const s = e.seg;
     if (!s) return;
@@ -793,9 +802,17 @@ async function procesarSeguimientos(userId, e, ahora) {
         if (!bloqueado && !e.seguimiento1Enviado) {
             try {
                 const saludo = getSaludoEcuador();
-                const nombre = s.persona === 'carolina' ? 'Carolina' : 'Cristopher';
-                await sendText(userId, saludo + ', le saluda *' + nombre + '* de *Invitartes* 😊 ¿Para qué fecha tiene previsto su evento?');
+                const nombre = nombrePersona(s.persona);
+                e.persona = s.persona;
+                await sendText(userId, saludo + ', le saluda *' + nombre + '* de *Invitartes* 😊 ¿Para qué fecha tiene previsto su evento?', 'ia');
                 e.seguimiento1Enviado = true;
+                // Desde este saludo atiende la IA: no vuelve a saludar y los seguimientos siguientes son los suyos.
+                e.iaYaRespondio = true;
+                if (iaDisponible(e, ahora) && cfg.atencion.seguimientoDias.length) {
+                    s.t3 = null; s.t7 = null;
+                    const dias = cfg.atencion.seguimientoDias;
+                    e.segIA = { base: ahora, dias, idx: 0, proximo: horaSeguimiento(ahora, dias[0]) };
+                }
             } catch { console.log('⚠️ Error seg 1'); }
         }
     }
@@ -803,7 +820,7 @@ async function procesarSeguimientos(userId, e, ahora) {
         s.t2 = null;
         if (!bloqueado && e.seguimiento1Enviado && !e.seguimiento2Enviado) {
             try {
-                await sendText(userId, s.esEspanol ? '¿Tiene alguna pregunta? Estamos para servirle 😊' : 'Any questions? We are here to help you 😊');
+                await sendText(userId, s.esEspanol ? '¿Tiene alguna pregunta? Estamos para servirle 😊' : 'Any questions? We are here to help you 😊', 'ia');
                 e.seguimiento2Enviado = true;
             } catch { console.log('⚠️ Error seg 2'); }
         }
@@ -812,7 +829,7 @@ async function procesarSeguimientos(userId, e, ahora) {
         s.t3 = null;
         if (!bloqueado && !e.seguimiento3Enviado) {
             try {
-                const nombreSig = (s.persona === 'carolina') ? 'Cristopher' : 'Carolina';
+                const nombreSig = nombrePersona(otraPersona(s.persona));
                 const saludo = getSaludoEcuador();
                 await sendText(userId, saludo + ', le saluda *' + nombreSig + '* de *Invitartes*. Ayer nos escribió preguntando por nuestras invitaciones, ¿pudo revisarlas? Si tiene alguna duda coméntenos, estamos para servirle 😊');
                 e.seguimiento3Enviado = true;
@@ -842,8 +859,8 @@ async function procesarSeguimientos(userId, e, ahora) {
         const sinActividad = ultimo && ultimo.rol === 'ia' && ultimo.ts <= r.creado + 60000;
         if (sinActividad && !e.pasadoACristopher && !(e.iaPausadaHasta > ahora)) {
             try {
-                const persona = (s && s.persona) || seguimientoPersona.get(userId) || 'carolina';
-                const nombre = persona === 'carolina' ? 'Carolina' : 'Cristopher';
+                const persona = e.persona || (s && s.persona) || seguimientoPersona.get(userId) || 'carolina';
+                const nombre = nombrePersona(persona);
                 await sendText(userId, getSaludoEcuador() + ', le saluda *' + nombre + '* de *Invitartes* 😊 Anoche conversamos sobre su invitación, ¿le quedó alguna duda? Si desea, hoy mismo dejamos apartada su fecha ✨');
             } catch { console.log('⚠️ Error retoma'); }
         }
@@ -907,7 +924,7 @@ async function enviarFlujoPaquetes(userId, esEspanol, tipoEvento, phone) {
             estado.seguimiento3Enviado = false; estado.seguimiento4Enviado = false;
             estado.seguimiento7dEnviado = false;
         }
-        const personaInicial = (clienteContador % 2 === 0) ? 'carolina' : 'cristopher';
+        const personaInicial = (clienteContador % 2 === 0) ? 'carolina' : 'cisne';
         programarSeguimientos(userId, esEspanol, phone, personaInicial);
         // Si el cliente escribió mientras se enviaba la secuencia, ese mensaje no se pierde:
         // cuenta como respuesta (no van los seguimientos) y la IA lo contesta si nadie lo hace.
@@ -926,7 +943,7 @@ async function enviarSecuenciaXV(userId, phone) {
         const estado = userStates.get(userId);
         if (estado) { estado.tipoEvento = 'xv'; estado.esEspanol = true; }
         await sleep(1500); if (userStates.get(userId)?.duenoAtendio) return;
-        await sendText(userId, '\u00a1Qu\u00e9 emoci\u00f3n! \ud83d\udc51\ud83d\udc95\n\nSabemos que organizar unos XV puede ser emocionante, pero tambi\u00e9n traer muchas dudas y organizaci\u00f3n.\n\nPor eso en *Invitartes* no solo dise\u00f1amos invitaciones digitales.\n\nLe ofrecemos una plataforma que le ayuda a mantener todo bajo control para que pueda disfrutar mucho m\u00e1s este momento junto a su hija. \ud83d\udc9b');
+        await sendText(userId, '\u00a1Qu\u00e9 emoci\u00f3n! \ud83d\udc51\ud83d\udc95\n\nSabemos que organizar unos XV puede ser emocionante, pero tambi\u00e9n traer muchas dudas y organizaci\u00f3n.\n\nPor eso en *Invitartes* no solo dise\u00f1amos invitaciones digitales.\n\nLe ofrecemos una plataforma que le ayuda a mantener todo bajo control para que pueda disfrutar mucho m\u00e1s este momento tan especial. \ud83d\udc9b');
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
         await sendText(userId, 'Con nuestra plataforma podr\u00e1:\n\n\u2705 Confirmaciones de asistencia en tiempo real.\n\u2705 Control total de invitados.\n\u2705 Invitados informados desde un solo lugar.\n\u2705 Invitaci\u00f3n digital totalmente personalizada.\n\u2705 Galer\u00eda colaborativa de fotograf\u00edas.\n\u2705 Reportes y estad\u00edsticas.\n\n\u2728 Adem\u00e1s, contamos con funciones exclusivas desarrolladas por *Invitartes* que preferimos explicar durante la asesor\u00eda, ya que forman parte del valor diferencial de nuestra plataforma \u2014 *\u00fanica en el mercado*. \ud83d\udc51');
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
@@ -1111,7 +1128,7 @@ async function ejecutarIA(userId, e) {
             historial, imagenes: cargarMediaPendiente(historial),
             pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
             formEnviado: !!e.formEnviado, primeraVezIA: !e.iaYaRespondio, esEspanol: e.esEspanol !== false,
-            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
+            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates), persona: personaDelChat(e),
         });
         // Si el dueño escribió mientras la IA pensaba, la IA no envía nada.
         if (e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) return;
@@ -1130,6 +1147,7 @@ async function ejecutarIA(userId, e) {
             // Si no contesta en unos segundos: "¿Tiene alguna pregunta?" en un mensaje aparte (una vez por atención).
             const inicioAt = e.atencionIA.inicio;
             if (cfg.atencion.dudaSeg > 0 && e.esEspanol !== false && !res.pasar_a_cristopher && !ia.esNoche(Date.now()) &&
+                res.invitar_preguntas !== false &&
                 (e.dudaAtencion !== inicioAt || yaTieneInfoCompleta(e)) && !res.mensajes.some(m => /alguna (otra )?pregunta/i.test(m))) {
                 const marca = e.historial.length;
                 setTimeout(async () => {
@@ -1236,7 +1254,7 @@ async function enviarSeguimientoIA(userId, e, ahora) {
             historial: e.historial || [], imagenes: {}, seguimientoDia: dia,
             pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
             formEnviado: !!e.formEnviado, primeraVezIA: false, esEspanol: e.esEspanol !== false,
-            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
+            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates), persona: personaDelChat(e),
         }, ahora);
         if (res.detener_seguimientos) { e.segIA = null; e.sinSeguimientos = 'la IA vio que el cliente ya decidió'; }
         else {
@@ -1272,7 +1290,7 @@ async function enviarValor(userId, e, ahora, tipo = 'valor') {
             historial: e.historial || [], imagenes: {}, seguimientoDia: tipo, valor: tipo === 'valor', propuesta: tipo === 'propuesta',
             pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
             formEnviado: !!e.formEnviado, primeraVezIA: false, esEspanol: e.esEspanol !== false,
-            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
+            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates), persona: personaDelChat(e),
         }, ahora);
         let enviados = 0;
         for (const texto of res.mensajes.slice(0, tipo === 'propuesta' ? 5 : 2)) {
@@ -1341,7 +1359,7 @@ async function enviarRecontacto(userId, e, ahora) {
             historial: e.historial || [], imagenes: {}, seguimientoDia: 'acordado con el cliente', recontacto: rc,
             pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
             formEnviado: !!e.formEnviado, primeraVezIA: false, esEspanol: e.esEspanol !== false,
-            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates),
+            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates), persona: personaDelChat(e),
         }, ahora);
         let n = 0;
         for (const texto of res.mensajes.slice(0, 2)) {
