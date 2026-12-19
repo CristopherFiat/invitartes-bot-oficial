@@ -778,7 +778,7 @@ function programarSeguimientos(userId, esEspanol, phone, personaInicial) {
         persona: personaInicial,
         esEspanol,
         t1: now.getTime() + 2 * 60 * 1000,
-        t2: now.getTime() + 9 * 60 * 1000,
+        t2: now.getTime() + 7 * 60 * 1000,
         t3: now.getTime() + Math.max(horaSiguiente.getTime() - now.getTime(), 60000),
         t7: now.getTime() + Math.max(siete1145.getTime() - now.getTime(), 60000),
     };
