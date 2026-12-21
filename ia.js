@@ -359,7 +359,7 @@ async function responder(chat, ahora = Date.now()) {
     try { datos = JSON.parse(texto); } catch {
         return { mensajes: [], pasar_a_cristopher: !chat.seguimientoDia, motivo: 'Respuesta de la IA no válida', comprobante: { hay: false } };
     }
-    datos.mensajes = (datos.mensajes || []).map(m => String(m).trim()).filter(Boolean).slice(0, chat.propuesta ? 5 : chat.seguimientoDia ? 4 : 5);
+    datos.mensajes = (datos.mensajes || []).map(m => String(m).trim()).filter(Boolean).filter(m => !modelos.ejemploMalEtiquetado(m)).slice(0, chat.propuesta ? 5 : chat.seguimientoDia ? 4 : 5);
     return datos;
 }
 

@@ -31,8 +31,12 @@ const MODELOS = [
     { url: 'https://invitarts.com/domenica-reinoso-graduacion-2026/', evento: 'graduación', colores: 'vino (burdeos) y dorado', estilo: 'birrete, formal' },
     // ── Save the date ──
     { url: 'https://invitarts.com/save-the-date-johanna-fernando/', evento: 'save the date', colores: '', estilo: '' },
-    { url: 'https://invitarts.com/cristina-josue-save-the-date/', evento: 'save the date', colores: 'verde salvia y dorado', estilo: 'va con la boda de Cristina y Josué' },
+    { url: 'https://invitarts.com/cristina-josue-save-the-date/', evento: 'save the date', colores: 'verde salvia y dorado', estilo: '' },
 ];
+
+const esSaveTheDate = (m) => m.evento === 'save the date' || /save-the-date/i.test(m.url || m);
+// Un mensaje de "Ejemplo N de Boda/XV…" que trae un enlace de save the date está mal: se descarta.
+const ejemploMalEtiquetado = (texto) => /ejemplo/i.test(texto) && !/save the date/i.test(texto) && /save-the-date/i.test(texto);
 
 const clave = (url) => decodeURIComponent(String(url)).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
 const POR_CLAVE = new Map(MODELOS.map(m => [clave(m.url), m]));
@@ -50,13 +54,15 @@ function modelosEnTexto(texto) {
 
 function textoGuia(catalogo) {
     const grupos = {};
-    for (const m of MODELOS) (grupos[m.evento] = grupos[m.evento] || []).push(m);
+    for (const m of MODELOS) if (!esSaveTheDate(m)) (grupos[m.evento] = grupos[m.evento] || []).push(m);
     const lineas = [];
     for (const [evento, ms] of Object.entries(grupos)) {
         lineas.push(`- ${evento[0].toUpperCase() + evento.slice(1)}:`);
         for (const m of ms) lineas.push(`  · ${[m.colores, m.estilo].filter(Boolean).join(' · ') || 'ejemplo'}: ${m.url}`);
     }
     lineas.push(`- Catálogo completo: ${catalogo}`);
+    lineas.push('Save the date (NO son invitaciones: nunca los mande como ejemplo de boda, XV ni de otro evento; solo cuando el cliente pide un *save the date*):');
+    for (const m of MODELOS.filter(esSaveTheDate)) lineas.push(`  · ${m.url}`);
     return lineas.join('\n');
 }
 
@@ -99,4 +105,4 @@ function textoRanking(userStates) {
         r.map(s => `- ${s.ventas}/${s.envios} · ${s.modelo.evento}, ${s.modelo.colores || '-'}: ${s.url}`).join('\n');
 }
 
-module.exports = { MODELOS, modelosEnTexto, textoGuia, ranking, textoMasVendidos, textoRanking };
+module.exports = { MODELOS, esSaveTheDate, ejemploMalEtiquetado, modelosEnTexto, textoGuia, ranking, textoMasVendidos, textoRanking };
