@@ -1484,12 +1484,29 @@ function cargarEstado() {
     }));
 }
 
+// La sesión quedó cerrada desde el celular: esas credenciales ya no sirven. Se guardan aparte
+// (no se borran) y se empieza una sesión nueva, para que aparezca el QR otra vez.
+function apartarSesionCerrada() {
+    try {
+        if (!fs.existsSync(cfg.AUTH_DIR)) return;
+        const destino = cfg.AUTH_DIR.replace(/\/+$/, '') + '_cerrada_' + new Date().toISOString().replace(/[:.]/g, '-');
+        fs.renameSync(cfg.AUTH_DIR, destino);
+        console.log('\ud83d\udd11 Sesión cerrada en el celular: la anterior quedó en ' + destino + '. Escanee el QR nuevo.');
+    } catch (err) { console.error('\u26a0\ufe0f No se pudo apartar la sesión cerrada:', err.message); }
+}
 async function startBot() {
+    try { await iniciarSocket(); } catch (err) {
+        console.error('\u274c No se pudo iniciar WhatsApp, reintento en 10 s:', err.message);
+        setTimeout(startBot, 10000);
+    }
+}
+async function iniciarSocket() {
     fs.mkdirSync(cfg.AUTH_DIR, { recursive: true });
     const { state, saveCreds } = await useMultiFileAuthState(cfg.AUTH_DIR);
-    const { version } = await fetchLatestBaileysVersion();
+    let version;
+    try { ({ version } = await fetchLatestBaileysVersion()); } catch { version = undefined; }
     sock = makeWASocket({
-        version, auth: state,
+        ...(version ? { version } : {}), auth: state,
         logger: pino({ level: 'silent' }),
         printQRInTerminal: true,
         browser: ['Invitartes Bot', 'Chrome', '1.0.0'],
@@ -1506,8 +1523,10 @@ async function startBot() {
         if (qr) { qrCodeData = await QRCode.toDataURL(qr); isConnected = false; }
         if (connection === 'close') {
             isConnected = false; qrCodeData = '';
-            const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-            if (shouldReconnect) setTimeout(startBot, 3000);
+            const codigo = lastDisconnect?.error?.output?.statusCode;
+            console.log('\ud83d\udd0c Conexión cerrada (código ' + codigo + ')');
+            if (codigo === DisconnectReason.loggedOut) apartarSesionCerrada();
+            setTimeout(startBot, 3000);
         }
         if (connection === 'open') { isConnected = true; qrCodeData = ''; console.log('\u2705 Bot conectado!'); }
     });
