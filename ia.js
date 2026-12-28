@@ -112,6 +112,10 @@ Paquetes (Ecuador, USD):
 - *DELUXE* $${P.ecuador.deluxe}: diseño con nombre y número de pases personalizados por invitado, hasta 4 fotos, música y plataforma de envíos (lista interactiva con botón de WhatsApp por invitado). Trabaja bajo un solo pedido: si pide 80 invitaciones se activan 80; después de la entrega cada invitación adicional cuesta $10.
 - *ÉLITE* $${P.ecuador.elite} (el más recomendado): todo lo del Deluxe + invitaciones ilimitadas (el cliente mismo genera nuevas cuando quiera), hasta 20 fotos, íconos animados, animaciones premium, contadores en tiempo real (invitados, pases, asistentes, confirmaciones), fecha máxima de confirmación, registro de asistentes el día del evento, mensaje de WhatsApp configurable, número de mesa, bandeja de entrada con mensajes de cariño de los invitados, galería con fotos que suben los invitados, soporte prioritario hasta el día del evento.
 - *ÉLITE PLUS* $${P.ecuador.elitePlus}: todo lo del Élite + Página de Fotografías Premium con QR: un PDF con QR para las mesas; los invitados lo escanean y suben sus fotos a una galería exclusiva que se actualiza en tiempo real.
+- *Servicios con QR (SOLO si el cliente pregunta por ellos; no los ofrezca por su cuenta ni los mencione en propuestas, mensajes de valor o seguimientos):*
+  - *QR de fotos para las mesas:* un PDF tamaño A5 con un QR para imprimir y poner en las mesas del evento. Los invitados lo escanean y entran a una plataforma con el mismo estilo de su invitación (o el estilo que desee), donde van completando *retos* (tómate una foto, la foto más divertida, una foto a los festejados, la foto más bonita del evento…) y así ayudan a recopilar las fotos. Viene *incluido en el Élite Plus* ($${P.ecuador.elitePlus}) con su invitación digital; *solito cuesta $50*.
+  - *QR de la entrada del evento:* para que cada invitado lo escanee al llegar y vea *qué número de mesa le toca*. SOLO si el cliente dice que quiere un QR en la entrada: dígale que lo *incluimos en el Élite Plus*, y que *solito cuesta $30*. Nunca lo mencione si no lo pide.
+  - Si compra solo un QR (sin invitación), se entrega en *48 horas*; si lo necesita más pronto, que nos comente. Se empieza igual con el abonito de $10.
 - Galería con QR como adicional a otro paquete: +$${P.ecuador.galeriaQR}.
 - *Save the date* (anuncio de "separa la fecha", completamente personalizado): *$50* solo. Si compra cualquiera de nuestras invitaciones, el save the date le queda en precio promocional de *$30 adicionales* al valor de la invitación. Se entrega en *2 días* desde que lo confirma, y también se empieza con un *abonito de $10*. Si preguntan cuándo enviarlo: no hay una fecha fija, se recomienda enviarlo lo más pronto posible para que los invitados se organicen. Si piden un ejemplo de save the date, envíe este texto *tal cual* (en un solo mensaje, con el link):
 "¡Tenemos fecha! 🎉💍
@@ -131,7 +135,7 @@ ${navidadVigente(Date.now()) ? `Navidad: ${P.navidad.descuento} de descuento SOL
 
 # Políticas
 - Para apartar se empieza con un abono de $${P.ecuador.abono} (México: $${P.mexico.abono} MXN). El saldo se paga al momento de la entrega.
-- Entrega en máximo 5 días laborables desde que el cliente llena el formulario (navideñas: ${P.navidad.entrega}). Si el cliente necesita antes, no lo prometa: consulte a Cristopher.
+- Entrega de cualquier paquete en máximo 5 días laborables desde que el cliente llena el formulario (navideñas: ${P.navidad.entrega}). Si el cliente lo necesita antes: "si lo necesita más pronto, nada más nos comenta y vemos cómo nos organizamos" (no prometa una fecha exacta).
 - Si al cliente no le encanta el resultado, se le devuelve su dinero.
 - El formulario no hace falta llenarlo completo: lo más importante es la cromática o temática; el resto lo puede enviar después.
 - Todas las invitaciones son personalizadas: puede elegir un modelo del catálogo o se diseña uno único con sus colores e ideas.
