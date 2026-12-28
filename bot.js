@@ -1643,6 +1643,10 @@ async function manejarUpsert({ messages, type }) {
                     const tsMsg = Number(message.messageTimestamp || 0) * 1000;
                     if (tsMsg && Date.now() - tsMsg > 10 * 60 * 1000) continue;
                     if (message.message?.protocolMessage || message.message?.reactionMessage) continue;
+                    // WhatsApp puede entregar varias veces el mismo mensaje del dueño, o primero sin contenido: se cuenta una vez.
+                    const idDueno = message.key.id + (message.message ? '' : ':vacio');
+                    if (idsAtendidos.has(idDueno)) continue;
+                    agregarId(idsAtendidos, idDueno);
                     let e = userStates.get(userId);
                     if (!e) {
                         userStates.set(userId, {
@@ -1662,7 +1666,7 @@ async function manejarUpsert({ messages, type }) {
                     e.segIA = null; e.sinSeguimientos = 'usted tomó la conversación';
                     const txtDueno = message.message?.conversation || message.message?.extendedTextMessage?.text ||
                         message.message?.imageMessage?.caption || (message.message?.imageMessage ? '[Imagen]' : '[Mensaje]');
-                    registrarHistorial(userId, 'dueno', txtDueno);
+                    if (message.message) registrarHistorial(userId, 'dueno', txtDueno);
                     console.log('\ud83d\udc64 Due\u00f1o atendi\u00f3: ' + userId);
                     continue;
                 }

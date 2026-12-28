@@ -597,6 +597,15 @@ function fijarHoraEC(h, min = 0) {
     assert(de(TEMP)[0]?.includes('Bienvenido'), 'los mensajes temporales se leen');
     ok('Mensajes de anuncios y temporales: se responden, o se avisa si no se pueden leer');
 
+    const REP = '593987000026';
+    await cliente(REP, 'Hola'); await esperar(100);
+    const vacio = crudo(REP, '', { id: 'PROPIO1', fromMe: true, message: null, stub: 2 });
+    for (let i = 0; i < 5; i++) await T.manejar({ type: 'append', messages: [vacio] });
+    for (let i = 0; i < 3; i++) await T.manejar({ type: 'append', messages: [crudo(REP, 'Buenas, con gusto', { id: 'PROPIO1', fromMe: true })] });
+    assert.deepStrictEqual(estado(REP).historial.filter(h => h.rol === 'dueno').map(h => h.texto), ['Buenas, con gusto'], 'su mensaje repetido se guarda una sola vez');
+    assert(estado(REP).duenoAtendio, 'el bot sabe que usted tomó el chat');
+    ok('Un mensaje suyo entregado varias veces cuenta una sola vez');
+
     // 20) Aviso cuando el bot queda desconectado
     avisos.length = 0;
     T.setDesconectado(Date.now() - 60 * 1000); await T.vigilarConexion();
