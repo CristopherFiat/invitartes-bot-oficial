@@ -67,6 +67,13 @@ module.exports = {
         reservasPorMes: num(process.env.RESERVAS_POR_MES, 0),
     },
 
+    conexion: {
+        avisoMin: num(process.env.CONEXION_AVISO_MIN, 5),               // minutos sin conexión para avisar al celular
+        maxHorasAtrasado: num(process.env.CONEXION_MAX_HORAS, 12),      // antigüedad máxima de un mensaje sin conexión para responderlo
+        esperaAtrasadosSeg: num(process.env.CONEXION_ESPERA_SEG, 15),   // espera por si detrás viene la respuesta del dueño
+        esperaIlegibleSeg: num(process.env.CONEXION_ILEGIBLE_SEG, 90),  // espera a que vuelva a llegar un mensaje ilegible antes de avisar
+    },
+
     ntfy: {
         url: (process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/$/, ''),
         canal: process.env.NTFY_TOPIC || '',

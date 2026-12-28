@@ -9,15 +9,19 @@ const assert = require('assert');
 const REAL = process.argv.includes('--real');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'invitartes-sim-'));
 process.env.SLEEP_FACTOR = '0';
-process.env.NTFY_TOPIC = '';
+process.env.NTFY_TOPIC = 'prueba';
+process.env.CONEXION_ESPERA_SEG = '0.05';
+process.env.CONEXION_ILEGIBLE_SEG = '0.1';
 if (!REAL) process.env.ANTHROPIC_API_KEY = '';
 process.env.RESUMEN_EMAIL = 'dueno@ejemplo.com';
 process.env.RESEND_API_KEY = 'prueba';
 // Correos (Resend) y avisos (ntfy) se capturan aquí, no salen a internet.
 const correos = [];
+const avisos = [];
 const fetchReal = global.fetch;
 global.fetch = async (url, opts) => {
     if (String(url).startsWith('https://api.resend.com')) { correos.push(JSON.parse(opts.body)); return { ok: true, text: async () => '' }; }
+    if (String(url).startsWith('https://ntfy.sh')) { avisos.push({ titulo: opts.headers.Title, texto: opts.body }); return { ok: true }; }
     return fetchReal(url, opts);
 };
 
@@ -123,6 +127,7 @@ function fijarHoraEC(h, min = 0) {
 }
 
 (async () => {
+    await T.baileysListo;
     fijarHoraEC(12);
 
     // 1) Novia (Ecuador)
@@ -558,6 +563,48 @@ function fijarHoraEC(h, min = 0) {
         assert(/usted es \*(Carolina|Cisne)\* de Invitartes/.test(ctx) && ctx.includes('no salude ni se presente de nuevo'), 'la IA sabe quién saludó y no vuelve a saludar');
     }
     ok('Desde el saludo de Carolina/Cisne atiende la IA, sin volver a saludar');
+
+    // 18) Mensajes que llegan mientras el bot estaba sin conexión
+    const seg = (min = 0) => Math.floor(Date.now() / 1000) - min * 60;
+    const crudo = (phone, texto, extra = {}) => ({ key: { remoteJid: phone + '@s.whatsapp.net', fromMe: !!extra.fromMe, id: extra.id || 'X' + (++n) }, messageTimestamp: seg(extra.min), pushName: extra.nombre, message: extra.message !== undefined ? extra.message : { conversation: texto }, messageStubType: extra.stub, messageStubParameters: extra.stub ? ['Message absent from node'] : undefined });
+    const ATR = '593987000020';
+    const mAtr = crudo(ATR, 'Hola, ¿cuánto cuesta?', { min: 30 });
+    await T.manejar({ type: 'append', messages: [mAtr] }); await esperar(150);
+    assert.strictEqual(de(ATR).filter(t => t.includes('Bienvenido')).length, 1, 'el mensaje recibido sin conexión se responde');
+    await T.manejar({ type: 'append', messages: [mAtr] }); await esperar(150);
+    assert.strictEqual(de(ATR).filter(t => t.includes('Bienvenido')).length, 1, 'si WhatsApp lo entrega otra vez, no se repite');
+    const ATR2 = '593987000021';
+    await T.manejar({ type: 'append', messages: [crudo(ATR2, 'Hola', { min: 40 }), crudo(ATR2, 'Buenas, con gusto', { min: 20, fromMe: true })] }); await esperar(150);
+    assert.strictEqual(de(ATR2).length, 0, 'si usted ya contestó, el bot no interviene');
+    const ATR3 = '593987000022';
+    await T.manejar({ type: 'append', messages: [crudo(ATR3, 'Hola', { min: 60 * 30 })] }); await esperar(150);
+    assert.strictEqual(de(ATR3).length, 0, 'los mensajes muy viejos no se responden');
+    ok('Mensajes recibidos sin conexión: se responden una vez, salvo que usted ya haya contestado');
+
+    // 19) Mensajes sin contenido (anuncios de Meta) y mensajes temporales
+    const ANU = '593987000023';
+    const stub = crudo(ANU, '', { id: 'ANUNCIO1', message: null, stub: 2, nombre: 'Rosa' });
+    avisos.length = 0;
+    await T.manejar({ type: 'notify', messages: [stub] });
+    await T.manejar({ type: 'notify', messages: [crudo(ANU, '¿Cuánto cuesta una invitación digital?', { id: 'ANUNCIO1' })] }); await esperar(200);
+    assert(de(ANU)[0].includes('Bienvenido'), 'cuando el celular reenvía el contenido, el bot responde');
+    assert(!avisos.some(a => a.titulo.includes('responda este chat')), 'sin aviso si el contenido llegó');
+    const ANU2 = '593987000024';
+    await T.manejar({ type: 'notify', messages: [crudo(ANU2, '', { message: null, stub: 2, nombre: 'Rosa' })] }); await esperar(200);
+    assert(avisos.some(a => a.titulo.includes('responda este chat') && a.texto.includes('Rosa (+' + ANU2)), 'si el contenido nunca llega, se avisa');
+    const TEMP = '593987000025';
+    await T.manejar({ type: 'notify', messages: [crudo(TEMP, '', { message: { ephemeralMessage: { message: { extendedTextMessage: { text: 'Hola' } } } } })] }); await esperar(100);
+    assert(de(TEMP)[0]?.includes('Bienvenido'), 'los mensajes temporales se leen');
+    ok('Mensajes de anuncios y temporales: se responden, o se avisa si no se pueden leer');
+
+    // 20) Aviso cuando el bot queda desconectado
+    avisos.length = 0;
+    T.setDesconectado(Date.now() - 60 * 1000); await T.vigilarConexion();
+    assert.strictEqual(avisos.length, 0, 'un corte corto no avisa');
+    T.setDesconectado(Date.now() - 6 * 60 * 1000); await T.vigilarConexion(); await T.vigilarConexion();
+    assert.strictEqual(avisos.filter(a => a.titulo.includes('desconectado')).length, 1, 'avisa una sola vez');
+    T.setSock(fakeSock);
+    ok('Aviso al celular si pasa más de 5 minutos sin conexión');
 
     console.log('\nTodas las pruebas pasaron' + (REAL ? ' (con Claude real)' : ' (IA simulada)') + '.');
     process.exit(0);

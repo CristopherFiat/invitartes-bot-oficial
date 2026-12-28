@@ -1,4 +1,8 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, downloadMediaMessage, generateMessageIDV2, proto } = require('@whiskeysockets/baileys');
+// Baileys 7 es un módulo ESM: se carga con import() y todo lo que lo usa espera a baileysListo.
+let makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, downloadMediaMessage, generateMessageIDV2, normalizeMessageContent, proto;
+const baileysListo = import('@whiskeysockets/baileys').then(B => {
+    ({ default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, downloadMediaMessage, generateMessageIDV2, normalizeMessageContent, proto } = B);
+});
 const pino = require('pino');
 const QRCode = require('qrcode');
 const express = require('express');
@@ -195,6 +199,12 @@ function recordarIdPropio(id) {
     idsPropios.add(id);
     if (idsPropios.size > 2000) idsPropios.delete(idsPropios.values().next().value);
 }
+// Contenido de los últimos envíos: si el celular de un cliente no pudo leer uno, WhatsApp lo pide de nuevo.
+const mensajesEnviados = new Map();
+function recordarEnviado(id, message) {
+    mensajesEnviados.set(id, message);
+    if (mensajesEnviados.size > 500) mensajesEnviados.delete(mensajesEnviados.keys().next().value);
+}
 function registrarHistorial(jid, rol, texto, extra) {
     const e = userStates.get(jid);
     if (!e) return;
@@ -217,7 +227,8 @@ async function enviar(jid, contenido, rol, textoHistorial, extra) {
     if (!sock) return;
     const messageId = generateMessageIDV2(sock.user?.id);
     recordarIdPropio(messageId);
-    await sock.sendMessage(jid, contenido, { messageId });
+    const enviado = await sock.sendMessage(jid, contenido, { messageId });
+    if (enviado?.message) recordarEnviado(messageId, enviado.message);
     registrarHistorial(jid, rol || 'bot', textoHistorial, extra);
 }
 async function sendText(jid, text, rol, extra) {
@@ -1494,13 +1505,72 @@ function apartarSesionCerrada() {
         console.log('\ud83d\udd11 Sesión cerrada en el celular: la anterior quedó en ' + destino + '. Escanee el QR nuevo.');
     } catch (err) { console.error('\u26a0\ufe0f No se pudo apartar la sesión cerrada:', err.message); }
 }
+// Copia única de la sesión antes del primer arranque con Baileys 7, por si hay que volver a la versión anterior.
+function respaldarSesionV6() {
+    const destino = cfg.AUTH_DIR.replace(/\/+$/, '') + '_respaldo_v6';
+    if (fs.existsSync(destino) || !fs.existsSync(path.join(cfg.AUTH_DIR, 'creds.json'))) return;
+    try { fs.cpSync(cfg.AUTH_DIR, destino, { recursive: true }); console.log('💾 Sesión respaldada en ' + destino); }
+    catch (err) { console.error('⚠️ No se pudo respaldar la sesión:', err.message); }
+}
+// ── Vigilancia de la conexión ──────────────────────────────────────────────
+let desconectadoDesde = Date.now();
+let avisoDesconexion = false;
+async function vigilarConexion() {
+    if (isConnected || avisoDesconexion || Date.now() - desconectadoDesde < cfg.conexion.avisoMin * 60 * 1000) return;
+    avisoDesconexion = true;
+    const pagina = process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : 'la página del bot';
+    console.log('🚨 Sin conexión a WhatsApp hace más de ' + cfg.conexion.avisoMin + ' min');
+    await ia.notificar('Invitartes: el bot esta desconectado', 'El bot lleva más de ' + cfg.conexion.avisoMin + ' minutos sin conexión a WhatsApp y no está respondiendo.\n' +
+        (qrCodeData ? 'Hay que escanear el QR en ' : 'Revise ') + pagina);
+}
+// ── Mensajes que no llegaron normalmente ───────────────────────────────────
+const idsLeidos = new Set();      // mensajes de clientes cuyo contenido sí llegó
+const idsAtendidos = new Set();   // mensajes de clientes ya procesados (no repetir)
+const ultimoDelDueno = new Map(); // jid -> hora (ms) del último mensaje que escribió el dueño
+const enEsperaReconexion = new Map();
+const avisosIlegibles = new Map();
+function agregarId(set, id) { set.add(id); if (set.size > 5000) set.delete(set.values().next().value); }
+const horaMensaje = (m) => Number(m.messageTimestamp || 0) * 1000 || Date.now();
+const esReciente = (m) => Date.now() - horaMensaje(m) < cfg.conexion.maxHorasAtrasado * 60 * 60 * 1000;
+// WhatsApp entrega así lo que escribieron mientras el bot estaba sin conexión. Se junta unos segundos
+// por si detrás viene la respuesta del dueño; si él ya contestó, el bot no interviene.
+function guardarAtrasado(jid, message) {
+    let p = enEsperaReconexion.get(jid);
+    if (!p) {
+        p = [];
+        enEsperaReconexion.set(jid, p);
+        setTimeout(() => {
+            enEsperaReconexion.delete(jid);
+            const sinRespuesta = p.filter(m => horaMensaje(m) > (ultimoDelDueno.get(jid) || 0));
+            if (!sinRespuesta.length) return;
+            console.log('📬 ' + sinRespuesta.length + ' mensaje(s) recibidos sin conexión: ' + jid);
+            manejarUpsert({ messages: sinRespuesta, type: 'notify' }).catch(err => console.error('❌ atrasados:', err.message));
+        }, cfg.conexion.esperaAtrasadosSeg * 1000);
+    }
+    p.push(message);
+}
+// Llegó un mensaje sin contenido legible (pasa con los que vienen de anuncios de Meta). Baileys se lo pide de
+// nuevo al celular; si no llega, se avisa al dueño para que el cliente no se quede sin respuesta.
+function vigilarIlegible(jid, message) {
+    console.log('🔒 Mensaje sin contenido de ' + jid + ' (' + (message.messageStubParameters?.[0] || '?') + '), se pidió de nuevo');
+    setTimeout(() => {
+        if (idsLeidos.has(message.key.id) || (ultimoDelDueno.get(jid) || 0) >= horaMensaje(message)) return;
+        if (Date.now() - (avisosIlegibles.get(jid) || 0) < 60 * 60 * 1000) return;
+        avisosIlegibles.set(jid, Date.now());
+        console.log('🚨 No se pudo leer el mensaje de ' + jid);
+        const alt = [jid, message.key.remoteJidAlt].find(j => j?.endsWith('@s.whatsapp.net'));
+        const quien = (message.pushName || 'Un cliente') + (alt ? ' (+' + soloNumero(alt) + ')' : '');
+        ia.notificar('Invitartes: responda este chat', quien + ' escribió y el bot no pudo leer el mensaje. Respóndale desde su celular, por favor.', alt ? soloNumero(alt) : undefined);
+    }, cfg.conexion.esperaIlegibleSeg * 1000);
+}
 async function startBot() {
-    try { await iniciarSocket(); } catch (err) {
+    try { await baileysListo; await iniciarSocket(); } catch (err) {
         console.error('\u274c No se pudo iniciar WhatsApp, reintento en 10 s:', err.message);
         setTimeout(startBot, 10000);
     }
 }
 async function iniciarSocket() {
+    respaldarSesionV6();
     fs.mkdirSync(cfg.AUTH_DIR, { recursive: true });
     const { state, saveCreds } = await useMultiFileAuthState(cfg.AUTH_DIR);
     let version;
@@ -1508,27 +1578,25 @@ async function iniciarSocket() {
     sock = makeWASocket({
         ...(version ? { version } : {}), auth: state,
         logger: pino({ level: 'silent' }),
-        printQRInTerminal: true,
         browser: ['Invitartes Bot', 'Chrome', '1.0.0'],
         generateHighQualityLinkPreview: true, // vista previa con la imagen del sobre (necesita link-preview-js y jimp)
         options: { timeout: 8000 },
-        getMessage: async () => ({ conversation: '' }),
-        shouldSyncHistoryMessage: (h) => h.syncType === proto.Message.HistorySyncNotification.HistorySyncType.ON_DEMAND,
-        retryRequestDelayMs: 0,
-        maxMsgRetryCount: 0,
+        getMessage: async (key) => mensajesEnviados.get(key.id),
+        shouldSyncHistoryMessage: (h) => h.syncType === proto.HistorySync.HistorySyncType.ON_DEMAND,
     });
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('connection.update', async (update) => {
         const { connection, lastDisconnect, qr } = update;
         if (qr) { qrCodeData = await QRCode.toDataURL(qr); isConnected = false; }
         if (connection === 'close') {
+            if (isConnected) desconectadoDesde = Date.now();
             isConnected = false; qrCodeData = '';
             const codigo = lastDisconnect?.error?.output?.statusCode;
-            console.log('\ud83d\udd0c Conexión cerrada (código ' + codigo + ')');
+            console.log('\ud83d\udd0c Conexión cerrada (código ' + codigo + ': ' + (lastDisconnect?.error?.message || 'sin detalle') + ')');
             if (codigo === DisconnectReason.loggedOut) apartarSesionCerrada();
             setTimeout(startBot, 3000);
         }
-        if (connection === 'open') { isConnected = true; qrCodeData = ''; console.log('\u2705 Bot conectado!'); }
+        if (connection === 'open') { isConnected = true; avisoDesconexion = false; qrCodeData = ''; console.log('\u2705 Bot conectado!'); }
     });
     sock.ev.on('messages.upsert', manejarUpsert);
     sock.ev.on('messaging-history.set', alRecibirHistorial);
@@ -1540,14 +1608,26 @@ async function manejarUpsert({ messages, type }) {
             try {
                 if (message.key.remoteJid?.endsWith('@g.us')) continue;
                 if (message.key.remoteJid === 'status@broadcast' || message.key.remoteJid?.endsWith('@newsletter')) continue;
-                const userId = message.key.remoteJid;
+                // WhatsApp puede identificar el mismo chat por número o por LID: se usa el que ya tiene estado.
+                const alterno = message.key.remoteJidAlt;
+                const userId = alterno && !userStates.has(message.key.remoteJid) && userStates.has(alterno) ? alterno : message.key.remoteJid;
                 const phone = userId ? userId.replace('@s.whatsapp.net', '') : '';
+                // Mensajes temporales, de una sola vista, etc. traen el contenido envuelto.
+                if (message.message) message.message = normalizeMessageContent(message.message);
                 // Chat del dueño (su propio número o el que recibe el resumen): no es un cliente.
                 if (esChatDelDueno(userId)) {
                     if (idsPropios.has(message.key.id)) continue;
                     const t = (message.message?.conversation || message.message?.extendedTextMessage?.text || '').trim().toLowerCase();
                     if (t === 'resumen' && (type === 'notify' || message.key.fromMe)) enviarResumen(true).catch(err => console.error('❌ resumen:', err.message));
                     continue;
+                }
+                if (!message.key.fromMe) {
+                    if (message.messageStubType === proto.WebMessageInfo.StubType.CIPHERTEXT && !message.message) {
+                        if (esReciente(message)) vigilarIlegible(userId, message);
+                        continue;
+                    }
+                    if (message.message) agregarId(idsLeidos, message.key.id);
+                    if (idsAtendidos.has(message.key.id)) continue;
                 }
                 if (!message.key.fromMe && message.pushName) {
                     const est = userStates.get(userId);
@@ -1556,6 +1636,9 @@ async function manejarUpsert({ messages, type }) {
                 if (message.key.fromMe) {
                     // Mensajes que mandó el propio bot o la IA: no son del dueño.
                     if (idsPropios.has(message.key.id)) continue;
+                    if (message.message && !message.message.protocolMessage && !message.message.reactionMessage) {
+                        ultimoDelDueno.set(userId, Math.max(ultimoDelDueno.get(userId) || 0, horaMensaje(message)));
+                    }
                     // Mensajes viejos (sincronización al reconectar): se ignoran.
                     const tsMsg = Number(message.messageTimestamp || 0) * 1000;
                     if (tsMsg && Date.now() - tsMsg > 10 * 60 * 1000) continue;
@@ -1583,7 +1666,11 @@ async function manejarUpsert({ messages, type }) {
                     console.log('\ud83d\udc64 Due\u00f1o atendi\u00f3: ' + userId);
                     continue;
                 }
-                if (type !== 'notify') continue; // mensajes de clientes recibidos sin conexión: igual que antes, se ignoran
+                if (type !== 'notify') {
+                    if (message.message && esReciente(message)) guardarAtrasado(userId, message);
+                    continue;
+                }
+                if (message.message) agregarId(idsAtendidos, message.key.id);
                 const m = message.message || {};
                 const docEsArchivo = m.documentMessage && /^(application\/pdf|image\/(jpeg|png|webp))$/.test(m.documentMessage.mimetype || '');
                 const mediaMsg = m.imageMessage || (docEsArchivo ? m.documentMessage : null);
@@ -1878,6 +1965,7 @@ if (require.main === module) {
         console.log('\ud83c\udf10 Puerto: ' + PORT + ' | Datos: ' + cfg.DATA_DIR + ' | Sesi\u00f3n: ' + cfg.AUTH_DIR);
         console.log('\ud83e\udde0 IA: ' + (cfg.ia.activa && process.env.ANTHROPIC_API_KEY ? 'activa (' + cfg.ia.modelo + ')' : 'apagada (falta ANTHROPIC_API_KEY o IA_ACTIVA=0)') + ' | ntfy: ' + (cfg.ntfy.canal ? 's\u00ed' : 'no'));
         startBot();
+        setInterval(() => { vigilarConexion().catch(err => console.error('❌ conexión:', err.message)); }, 60 * 1000);
         setInterval(() => { tickProgramador().catch(err => console.error('\u274c tick:', err.message)); }, 20 * 1000);
     });
 }
@@ -1892,6 +1980,10 @@ module.exports = {
         getContador: () => clienteContador,
         manejar: (...args) => manejarUpsert(...args),
         alRecibirHistorial,
+        baileysListo,
+        vigilarConexion,
+        setDesconectado: (desde) => { isConnected = false; avisoDesconexion = false; desconectadoDesde = desde; },
+        idsLeidos,
     },
 };
 
