@@ -70,6 +70,9 @@ if (!REAL) {
                 if (txt.includes('mi graduación')) r = { ...r, mensajes: ['¡Hola! Le saluda Invitartes 😊 ¡Qué lindo, una graduación! ¿Para qué fecha es?'] };
                 if (txt.includes('mensaje de valor')) r = { ...r, mensajes: ['Le cuento todo lo que puede tener su invitación de XV ✨ ¿Le gustaría ver un modelito?'] };
                 if (txt.includes('propuesta completa')) r = { ...r, mensajes: ['*Ejemplo 1 de XV años:*', '*Ejemplo 2 de XV años:*', 'Paquetes…', 'Abonito…', '¿Tiene alguna pregunta? Estamos para servirle ✨'] };
+                if (txt.includes('cómo sería la alianza')) r = { ...r, mensajes: [], alianza: { es_alianza: true, enviar_info: true, nombre: txt.includes('soy ana') ? 'Ana' : '', negocio: txt.includes('fotógrafa') ? 'fotografo' : 'otro', respondio_propuesta: txt.includes('sí me interesa'), pais: '' } };
+                if (txt.includes('cuándo me pagan')) r = { ...r, mensajes: ['Se la transferimos cuando su cliente termina de pagar.'], alianza: { es_alianza: true, enviar_info: true, nombre: '', negocio: 'otro', respondio_propuesta: true, pais: '' } };
+                if (txt.includes('en breve le atendemos')) r = { ...r, mensajes: [] };
                 if (txt.includes('descuento')) r = { ...r, mensajes: ['Déjeme consultarlo con Cristopher y le confirmo enseguida 😊'], pasar_a_cristopher: true, motivo: 'Pide descuento extra' };
                 return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(r) }] };
             },
@@ -645,6 +648,55 @@ function fijarHoraEC(h, min = 0) {
     assert.deepStrictEqual(estado(CONO).historial.map(h => h.texto), ['Ya le hice el abono', 'Buenas noches, ya estamos con su diseño', '¿Puedo cambiar el color?'], 'historial completo y en orden');
     assert(estado(CONO).iaDue - Date.now() > 9 * 60000);
     ok('Chat que empezó usted: la IA pide lo conversado antes y espera 10 min');
+
+    // Alianzas: textos exactos por país, una sola vez, sin seguimientos de cliente
+    if (!REAL) {
+        const PROP = 'Buenas tardes, le escribimos de Invitartes. Queremos proponerle una alianza: usted nos recomienda y gana una comisión';
+        const ALI = '593987000030';
+        await dueno(ALI, PROP);
+        await cliente(ALI, 'Gracias por comunicarse, en breve le atendemos');
+        assert(estado(ALI).iaDue - Date.now() > 9 * 60000, 'primero le da 10 minutos a Cristopher');
+        estado(ALI).iaPausadaHasta = 0;
+        await pasanTresMinutos(ALI);
+        assert.strictEqual(de(ALI).length, 0, 'al mensaje automático del negocio no se le contesta');
+        await cliente(ALI, 'Hola, soy Ana. Sí me interesa, ¿cómo sería la alianza?');
+        assert(estado(ALI).iaDue, 'cuando escribe la persona, sí');
+        await pasanTresMinutos(ALI);
+        const m = de(ALI);
+        assert.strictEqual(m.length, 4, 'mensajes 1 a 4');
+        assert(m[0].startsWith('¡Gracias por responder, Ana! 😊') && m[0].includes('usted gana $15, $20, $30 o $35') && m[0].includes('su logo va en la invitación'));
+        assert.strictEqual(m[1], 'Estos son nuestros planes:');
+        assert(m[2].includes('$85') && m[2].includes('$150') && m[3].includes('2216652652'));
+        assert(estado(ALI).sinSeguimientos && !estado(ALI).valorDue && !estado(ALI).segIA, 'sin seguimientos de cliente');
+        await cliente(ALI, '¿Y cuándo me pagan?');
+        await pasanTresMinutos(ALI);
+        assert.strictEqual(de(ALI).length, 5, 'la información no se repite');
+        assert(JSON.stringify(llamadasIA.at(-1).messages).includes('YA se le envió'), 'la IA sabe que ya se envió');
+
+        const pedir = async (tel, texto) => { await cliente(tel, texto); await pasanTresMinutos(tel); return de(tel).join('\n'); };
+        const mx = await pedir('5215512345678', 'Hola, soy fotógrafa, ¿cómo sería la alianza?');
+        assert(mx.startsWith('¡Gracias por escribirnos!') && mx.includes('usted gana $200, $300, $450 o $550 MXN') && mx.includes('Instagram'), mx);
+        assert(mx.includes('$170 MXN') && mx.includes('8.54 USD') && !/Pichincha|2216652652|\$85\b/.test(mx) && !mx.includes('Bienvenido'), 'México en pesos y sin menú');
+        const bo = await pedir('59171234567', 'Hola, ¿cómo sería la alianza?');
+        assert(bo.includes('usted gana $15') && bo.includes('ppls.me') && !bo.includes('Pichincha'), 'Bolivia solo PayPhone');
+        const us = await pedir('13055550123', 'Hola, ¿cómo sería la alianza?');
+        assert(us.includes('se queda con la diferencia') && !us.includes('usted gana') && !us.includes('Pichincha'), 'Estados Unidos sin comisión fija');
+        const pe = await pedir('51987654321', 'Hola, ¿cómo sería la alianza?');
+        assert(/qué país/.test(pe) && !pe.includes('$'), 'otro país: pregunta y no da montos');
+
+        // Cristopher ya le había enviado los paquetes: no se repiten
+        const previa = [{ rol: 'dueno', texto: m[2] }];
+        assert(!require('../alianzas').mensajesAlianza('ecuador', { negocio: 'otro' }, previa).some(t => t.includes('ESSENTIAL')), 'no repite los paquetes');
+        const { hablaDeAlianza } = require('../alianzas');
+        for (const t of ['Hola, info de invitaciones', 'Quiero una invitación para mi boda', 'Mi wedding planner me recomendó', 'Quiero ver precios para mis 15 años', 'Me gustaría recomendar fechas a mis invitados']) assert(!hablaDeAlianza(t), t);
+        for (const t of ['Soy wedding planner', '¿Qué comisión dan?', 'Quiero ofrecer invitaciones de boda a mis clientes', 'Somos organizadores de eventos']) assert(hablaDeAlianza(t), t);
+        // El chat identificado con LID usa el número real
+        const lid = '998877665544@lid';
+        await T.manejar({ type: 'notify', messages: [{ key: { remoteJid: lid, remoteJidAlt: '5215598765432@s.whatsapp.net', fromMe: false, id: 'LID1' }, messageTimestamp: seg(), message: { conversation: '¿cómo sería la alianza?' } }] }); await esperar();
+        T.userStates.get(lid).iaDue = Date.now() - 1; await T.tickProgramador(); await esperar();
+        assert(enviados.filter(x => x.jid === lid).some(x => x.texto.includes('MXN')), 'país por el número real');
+        ok('Alianzas: información exacta por país, una sola vez, y nada para mensajes automáticos ni clientes');
+    }
 
     // 20) Aviso cuando el bot queda desconectado
     avisos.length = 0;

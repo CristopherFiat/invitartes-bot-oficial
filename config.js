@@ -111,6 +111,17 @@ module.exports = {
         },
     },
 
+    // Alianzas con wedding planners, fotógrafos, salones… (los textos están en alianzas.js).
+    alianzas: {
+        ganancias: {
+            ecuador: { essential: 15, deluxe: 20, elite: 30, elitePlus: 35 },     // también Bolivia (USD)
+            mexico: { essential: 200, deluxe: 300, elite: 450, elitePlus: 550 },  // MXN
+        },
+        abonoMexicoUSD: '8.54', // PayPhone solo cobra en dólares
+        // Negocios con los que ya se trabaja: la IA les ayuda, pero no les explica la alianza.
+        conocidos: (process.env.PROVEEDORES_CONOCIDOS || 'Quinta Rincón de Piedra,Vanguardia Eventos').split(',').map(x => x.trim()).filter(Boolean),
+    },
+
     // Datos para pagar el abono. Puede sobrescribirlos con variables de entorno.
     bancos: {
         ecuador: process.env.BANCO_ECUADOR ||
