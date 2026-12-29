@@ -16,8 +16,8 @@ La primera vez que arranque con el volumen hay que **escanear el QR una vez** (a
 | `NTFY_TOPIC` | su canal secreto de ntfy | Avisos al celular |
 | `DATA_DIR` | `/data` | Carpeta del volumen |
 | `IA_ESPERA_MIN` | `1` | Minutos sin respuesta antes de que conteste la IA |
-| `IA_PAUSA_HORAS` | `12` | Horas que la IA se calla cuando usted escribe en un chat |
-| `IA_HORARIO` | `8-24` | Horario de la IA (hora de Ecuador) |
+| `IA_ESPERA_DUENO_MIN` | `10` | En los chats que lleva usted: minutos que la IA espera, desde que el cliente escribe, antes de contestar |
+| `IA_HORARIO` | `0-24` | Horario de la IA (hora de Ecuador). De 22:00 a 8:00 responde, pero no manda seguimientos |
 | `IA_HORA_SOLO_RESPONDER` | `22` | Desde esta hora la IA solo responde, sin empujar la venta |
 | `NAVIDAD_HASTA` | `2026-12-20` | Último día de precios navideños |
 | `RESERVAS_POR_MES` | número (opcional) | Si lo pone, la IA dice "aceptamos máximo N reservas por mes"; si no, dice "número limitado" sin cifra |
@@ -25,7 +25,7 @@ La primera vez que arranque con el volumen hay que **escanear el QR una vez** (a
 
 ## Cómo atiende la IA (v10)
 - El bot tradicional corre primero (menú, paquetes, ejemplos). Si el cliente escribe algo que **no es una opción del menú**, lo atiende la IA al minuto (cada mensaje nuevo del cliente reinicia ese minuto, para contestar todo junto); si después escribe un número, el menú sigue funcionando.
-- Si usted escribe en el chat, la IA se calla y **no hace seguimientos** en ese chat.
+- Si usted escribe en el chat, la IA **no hace seguimientos** ahí. Si el cliente vuelve a escribir y usted no contesta en 10 minutos, la IA sigue la conversación según el contexto. Si es algo que no sabe o un cliente que ya compró pide cambios o su diseño, le dice que el equipo le escribe (de noche: mañana) y le avisa a usted.
 - **Correo al terminar cada atención:** cuando pasa 1 hora sin mensajes después de que la IA atendió, le llega un correo con cliente, evento, lo que quería, paquete y presupuesto, objeciones, acuerdos, en qué quedó, probabilidad de compra, próximo paso, los seguimientos programados y la conversación. Si el cliente vuelve a escribir (por ejemplo, al responder un seguimiento), al terminar esa nueva conversación llega otro correo.
 - **Mensaje de valor:** si la IA le hace una pregunta a un cliente que todavía no recibió los paquetes y no contesta en 5 minutos (`IA_VALOR_MIN`), le manda una sola vez un mensaje con todo lo que puede tener su invitación (sin precios ni decir qué paquete lo incluye).
 - **Propuesta completa:** si tampoco responde al mensaje de valor en 2 horas (`IA_PROPUESTA_MIN`), la IA manda en 3 mensajes: 2 modelos de su evento, los paquetes recomendando el Élite, que trabajamos hasta que quede satisfecho, cómo empezar (abonito de $10 + formulario) y "¿Tiene alguna pregunta?". Si cae de noche, sale al día siguiente a las 10:00.
@@ -73,7 +73,7 @@ Ponga un tope de gasto mensual en la consola de Anthropic.
 ## Clientes que ya escribían antes
 
 Cuando escribe alguien que el bot no conoce, primero le pide a WhatsApp los últimos 50 mensajes de ese chat (espera hasta 6 segundos, `HISTORIAL_PREVIO_SEG`).
-- Si ya había conversación: no le manda el menú, guarda esa conversación como contexto para la IA y le avisa a usted. Si usted le escribió en las últimas 12 horas, la IA no responde.
+- Si ya había conversación: no le manda el menú, guarda esa conversación como contexto para la IA y le avisa a usted. Si el último en escribir fue usted, la IA le deja 10 minutos para contestar.
 - Si no había nada, WhatsApp no responde o hay cualquier error: es un cliente nuevo y recibe el flujo normal.
 - Para apagarlo: `HISTORIAL_PREVIO=no`.
 
