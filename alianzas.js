@@ -67,7 +67,7 @@ function mensajesComoEmpezar(pais) {
         'Cuando un cliente suyo necesite su invitación, *usted solamente debe enviarle este formulario* 😊',
         '📝 ' + cfg.links.formulario + '\n(No es necesario llenarlo todo ahora — lo más importante es la cromática o temática. El resto nos lo puede pasar después.)',
         'Luego ' + (usa ? 'usted' : 'su cliente') + ' nos ayuda con un *abonito de ' + abonoAlianza(pais) + '* y empezamos:',
-        datosPago(pais) + '\n\nEl saldo restante lo cancela ' + (usa ? 'usted al momento de recibir las invitaciones' : 'su cliente al momento de recibir sus invitaciones') + '. ✨',
+        datosPago(pais) + '\n\nEl saldo restante lo cancela al momento de recibir ' + (usa ? 'las' : 'sus') + ' invitaciones ✨',
     ];
 }
 
