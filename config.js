@@ -9,8 +9,8 @@ const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH |
 const AUTH_DIR = process.env.AUTH_DIR ||
     ((process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH) ? path.join(DATA_DIR, 'auth_info') : path.join(__dirname, 'auth_info'));
 
-// Horario "8-24" => 8:00 a 24:00 (medianoche) hora de Ecuador.
-const [horaIni, horaFin] = (process.env.IA_HORARIO || '8-24').split('-').map(Number);
+// Horario "0-24" => responde a toda hora. "8-24" => de 8:00 a medianoche (hora de Ecuador).
+const [horaIni, horaFin] = (process.env.IA_HORARIO || '0-24').split('-').map(Number);
 
 module.exports = {
     DATA_DIR,
@@ -20,10 +20,11 @@ module.exports = {
         activa: process.env.IA_ACTIVA !== '0',
         modelo: process.env.IA_MODELO || 'claude-haiku-5-5',
         esperaMin: num(process.env.IA_ESPERA_MIN, 1),          // minutos sin respuesta antes de que conteste la IA
-        pausaDuenoHoras: num(process.env.IA_PAUSA_HORAS, 12),  // horas que la IA se calla cuando usted escribe
-        horaInicio: horaIni,                                   // 8
+        esperaDuenoMin: num(process.env.IA_ESPERA_DUENO_MIN, 10), // en un chat que lleva usted: minutos que la IA le deja para contestar
+        horaInicio: horaIni,                                   // 0
         horaFin: isNaN(horaFin) ? 24 : horaFin,                // 24 = medianoche
         horaSoloResponder: num(process.env.IA_HORA_SOLO_RESPONDER, 22), // desde esta hora no empuja el cierre
+        horaFinNoche: 8,                                       // hasta esta hora sigue siendo noche: responde, pero no hace seguimientos
         maxHistorial: num(process.env.IA_MAX_HISTORIAL, 60),
     },
 

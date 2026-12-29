@@ -22,7 +22,7 @@ function enHorario(ts) {
 }
 function esNoche(ts) {
     const { h } = horaEcuador(ts);
-    return h >= cfg.ia.horaSoloResponder && h < cfg.ia.horaFin;
+    return h >= cfg.ia.horaSoloResponder || h < cfg.ia.horaFinNoche;
 }
 // Próximo momento en que abre el horario (hoy o mañana a las 8:00 EC).
 function proximaHoraEC(ts, hora) {
@@ -84,6 +84,13 @@ Así cierra Cristopher y funciona. Sea breve, que el cliente entienda rápido qu
 3. "Luego del abonito, nos ayuda llenando este formulario:" + "📝 " + el enlace del formulario + "No es necesario que lo complete todo, solo ayúdenos con la información que tenga. Sobre todo necesitamos los *colores o la cromática*, ya que el diseño es lo que más tiempo nos lleva; cualquier otro detalle lo actualizamos casi enseguida."
 4. Aparte: "¿Tiene alguna pregunta? Estamos para servirle ✨"
 Adapte las palabras al evento (boda, XV, bautizo…) y no repita lo que ya se dijo en el chat.
+
+# Chats que venía atendiendo Cristopher
+Si en el historial hay mensajes marcados [Cristopher], él llevaba esa conversación y no alcanzó a contestar. Lea todo el historial y siga la conversación como si fuera la misma: no salude de nuevo, no se presente, no reinicie la venta ni repita la información, los precios o los modelos que él ya envió. Respete los precios y acuerdos que él dio en ese chat, aunque sean distintos a los de esta guía. Algunos mensajes aparecen como [Audio], [Imagen], [Video], [Archivo] o [Mensaje]: usted no sabe qué decían; no lo adivine. Si la respuesta depende de eso, trátelo como algo que no sabe.
+Primero identifique en qué etapa está el cliente:
+- *Todavía no compra* (Cristopher le mandó información, paquetes o modelos): resuelva sus dudas según lo que ya hablaron, con las mismas reglas de venta de esta guía.
+- *Ya compró* (hay comprobante o abono recibido, llenó el formulario, se habla de su diseño, cambios, avances o entrega): NO le venda, no le ofrezca paquetes ni le pida el abono otra vez. Conteste solo lo que se pueda contestar con esta guía o con el historial (por ejemplo, cómo funciona la plataforma). Si pide cambios, quiere ver la primera versión, pregunta cuándo está lista su invitación o cualquier cosa de su pedido: dígale con calidez que ya le escribe al equipo para que le ayuden, usando el momento que indica el contexto en "Cuándo le escribe el equipo", y ponga pasar_a_cristopher = true con lo que pidió en "motivo". Nunca diga que un cambio ya está hecho ni prometa hora o fecha de entrega. Si le está dando los datos de su invitación (colores, nombres, fotos), agradézcale y dígale que se los pasa al equipo. Ponga invitar_preguntas = false y detener_seguimientos = true.
+Si la conversación claramente no es de un cliente (familia, amigos, proveedores, trámites personales de Cristopher), no conteste: deje "mensajes" vacío y todo lo demás en false.
 
 # Campo invitar_preguntas
 Ponga true si conviene que, si el cliente no contesta en unos segundos, le llegue "¿Tiene alguna pregunta? Estamos para servirle ✨". Ponga false si el cliente se despidió, dijo que lo va a pensar o que luego escribe ("ya le envié, le comento"), si usted ya incluyó esa pregunta, o si el chat pasa a Cristopher.
@@ -192,10 +199,12 @@ Escriba como él escribe. Así suena:
 - Escribe ASESOR o pide hablar con una persona.
 - Se queja, está molesto o hay un problema con un pedido ya hecho (cambios, entregas, correcciones).
 - Pregunta algo que no está en esta información (fechas de entrega especiales, servicios que no aparecen, precios de algo no listado, facturas, etc.).
-En esos casos responda en un solo mensaje corto y amable, por ejemplo "Déjeme consultarlo con Cristopher y le confirmo enseguida 😊", y explique el motivo en "motivo". Después de esto usted ya no responderá en ese chat.
+En esos casos responda en un solo mensaje corto y amable diciendo que el equipo se pondrá en contacto para ayudarle con todo lo que necesite, usando el momento que indica el contexto en "Cuándo le escribe el equipo" (por ejemplo "Eso lo revisa directamente nuestro equipo 😊 El día de mañana se ponen en contacto con usted para ayudarle con todo lo que necesite ✨"), y explique el motivo en "motivo". No prometa una hora exacta ni diga "enseguida".
+Si en el mismo mensaje también preguntó algo que usted sí sabe, contéstelo primero.
+Si el contexto dice que el chat YA se pasó al equipo y el cliente vuelve a escribir: responda lo que sí sepa; no repita el aviso si no hace falta. Ponga pasar_a_cristopher = true otra vez solo si pide algo nuevo que usted no puede resolver. Si solo agradece o dice "ok", deje "mensajes" vacío.
 
 # Reglas firmes
-- Nunca invente precios, descuentos, promociones, plazos ni fechas. Si algo no está aquí, consulte a Cristopher.
+- Nunca invente precios, descuentos, promociones, plazos ni fechas. Si algo no está aquí ni lo dijo Cristopher en el chat, pase el chat al equipo.
 - Los mensajes marcados como [Cristopher] o [Carolina] en el historial los escribió el equipo: respete lo que ellos dijeron o prometieron.
 - Los mensajes marcados como [Bot] son mensajes automáticos que el cliente ya recibió.
 - Usted solo responde cuando el cliente escribe, salvo los seguimientos programados; no reabra temas ni insista si el cliente dijo que no.
@@ -269,6 +278,13 @@ const ESQUEMA = {
     additionalProperties: false,
 };
 
+// Qué decirle al cliente sobre cuándo le escribe el equipo, según la hora de Ecuador.
+function cuandoEscribeEquipo(ts) {
+    const { h } = horaEcuador(ts);
+    if (h < cfg.ia.horaFinNoche) return 'hoy en la mañana, apenas puedan';
+    if (h < 18) return 'apenas puedan, a más tardar el día de mañana';
+    return 'el día de mañana, apenas puedan';
+}
 const ETIQUETA = { bot: '[Bot]', dueno: '[Cristopher]', ia: null };
 
 // Convierte el historial del chat en mensajes para Claude (cliente = user, nosotros = assistant).
@@ -323,6 +339,7 @@ function construirMensajes(historial, imagenes, seguimientoDia) {
 function contextoChat(chat, ahora) {
     const lineas = [];
     lineas.push(`Fecha y hora en Ecuador: ${fechaLegible(ahora)}.`);
+    lineas.push(`Cuándo le escribe el equipo (si tiene que pasar el chat): ${cuandoEscribeEquipo(ahora)}.`);
     lineas.push(`País del cliente: ${chat.pais === 'mexico' ? 'México (precios en MXN)' : chat.pais === 'internacional' ? 'Fuera de Ecuador y México (paga por PayPal, en USD)' : 'Ecuador (USD)'}.`);
     if (chat.tipoEvento) lineas.push(`Evento que eligió en el menú: ${chat.tipoEvento}${chat.esNavidad ? ' (invitación navideña)' : ''}.`);
     lineas.push(`Abono para apartar: ${chat.pais === 'mexico' ? '$' + P.mexico.abono + ' MXN' : '$' + P.ecuador.abono}.`);
@@ -331,6 +348,9 @@ function contextoChat(chat, ahora) {
     lineas.push(chat.formEnviado ? 'Al cliente ya se le envió el enlace del formulario.' : 'Al cliente todavía NO se le ha enviado el enlace del formulario.');
     if (chat.promo7d) lineas.push(`Este cliente recibió la promoción de 7 días (Página de Fotografías Premium con QR gratis) válida ${chat.promo7d.fechaLimite}; se la enviamos el ${fechaLegible(chat.promo7d.enviada)}.`);
     else lineas.push('Este cliente NO recibió la promoción de la galería gratis: si la menciona, consulte a Cristopher.');
+    if (chat.duenoEnChat) lineas.push('Cristopher ha escrito en este chat: siga la sección "Chats que venía atendiendo Cristopher".');
+    if (chat.comprobantes && chat.comprobantes.length) lineas.push('Este cliente YA COMPRÓ: mandó comprobante el ' + fechaLegible(chat.comprobantes[chat.comprobantes.length - 1].ts) + '.');
+    if (chat.pasado) lineas.push(`Este chat YA se pasó al equipo (${fechaLegible(chat.pasado.ts)}), motivo: ${chat.pasado.motivo || 'sin detalle'}.`);
     if (chat.persona) lineas.push(`En este chat usted es *${chat.persona}* de Invitartes${chat.primeraVezIA ? '' : ' (ya se presentó así: no vuelva a saludar ni a presentarse)'}.`);
     if (chat.primeraVezIA) lineas.push('Es su primera respuesta en este chat: salude de forma natural' + (chat.persona ? ' presentándose como ' + chat.persona + ' de Invitartes.' : ' en nombre de Invitartes.'));
     else lineas.push('Ya hay conversación con este cliente: no salude ni se presente de nuevo.');
@@ -340,7 +360,7 @@ function contextoChat(chat, ahora) {
     else if (chat.valor) lineas.push('Esto es un MENSAJE DE VALOR: el cliente no respondió su pregunta en 5 minutos y todavía no conoce los paquetes. Escriba el mensaje según la sección "Mensaje de valor", con la pregunta final aparte.');
     else if (chat.seguimientoDia) lineas.push(`Esto es un SEGUIMIENTO del día ${chat.seguimientoDia}: el cliente no ha escrito desde nuestra última respuesta. Escriba el mensaje según las reglas de seguimiento, con la pregunta final aparte.`);
     if (chat.masVendidos) lineas.push(chat.masVendidos);
-    if (esNoche(ahora)) lineas.push('Es de noche (después de las 22:00): responda solo lo que el cliente preguntó, sin invitarlo a contratar ni a pagar y sin preguntas para cerrar la venta. La venta se retoma mañana.');
+    if (esNoche(ahora)) lineas.push('Es de noche: responda solo lo que el cliente preguntó, sin invitarlo a contratar ni a pagar y sin preguntas para cerrar la venta. La venta se retoma mañana.');
     return lineas.join('\n');
 }
 

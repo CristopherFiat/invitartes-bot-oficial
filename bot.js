@@ -1033,17 +1033,29 @@ function datosBancariosIA(pais) {
     if (pais === 'internacional') return cfg.bancos.internacional;
     return cfg.bancos.ecuador;
 }
+const iaEncendida = () => cfg.ia.activa && !!(process.env.ANTHROPIC_API_KEY || ia.__clientePrueba);
+// Para lo que la IA manda por su cuenta (seguimientos, mensaje de valor…). Responderle al cliente va por programarIA.
 function iaDisponible(e, ahora = Date.now()) {
-    if (!cfg.ia.activa || !process.env.ANTHROPIC_API_KEY && !ia.__clientePrueba) return false;
+    if (!iaEncendida()) return false;
     if (e.pasadoACristopher) return false;
     if (e.iaPausadaHasta && e.iaPausadaHasta > ahora) return false;
     return true;
 }
-// El cliente escribió: si nadie le responde en IA_ESPERA_MIN minutos, contesta la IA.
+const duenoEnChat = (e) => (e.historial || []).some(h => h.rol === 'dueno');
+// Le toca contestar al dueño: fue el último en responder, acaba de escribir, o la IA le pasó el chat y aún no lo retoma.
+function esperaAlDueno(e) {
+    const h = e.historial || [];
+    const i = indiceUltimaRespuesta(h);
+    return (i >= 0 && h[i].rol === 'dueno') || e.iaPausadaHasta > Date.now() || !!(e.pasadoACristopher && !(e.pasado && e.pasado.retomada));
+}
+// El cliente escribió: si nadie le responde, contesta la IA. Espera IA_ESPERA_MIN minutos,
+// o IA_ESPERA_DUENO_MIN si el chat lo lleva el dueño (para darle tiempo de contestar él).
 function programarIA(userId, e) {
-    if (!iaDisponible(e)) return;
-    // Cada mensaje nuevo del cliente corre la espera: si escribe en varios mensajes seguidos, la IA contesta todo junto.
-    e.iaDue = Math.max(e.iaDue || 0, Date.now() + cfg.ia.esperaMin * 60 * 1000);
+    if (!iaEncendida()) return;
+    // Cada mensaje nuevo del cliente corre la espera corta: si escribe varios seguidos, la IA contesta todo junto.
+    // La espera del dueño cuenta desde el primer mensaje sin responder, no se reinicia.
+    const min = esperaAlDueno(e) && !e.iaDue && !processingUsers.has(userId) ? Math.max(cfg.ia.esperaDuenoMin, cfg.ia.esperaMin) : cfg.ia.esperaMin;
+    e.iaDue = Math.max(e.iaDue || 0, Date.now() + min * 60 * 1000);
     store.guardar();
 }
 // Le pasa el chat al dueño: la IA se calla en este chat y le avisa al celular.
@@ -1094,6 +1106,17 @@ async function buscarHistorialPrevio(message, userId) {
         .sort((a, b) => a.ts - b.ts);
     return previos.length ? previos : null;
 }
+// Agrega al inicio del historial lo que se conversó antes de que el bot conociera el chat (si WhatsApp lo entrega).
+async function completarHistorial(message, userId, e) {
+    e.faltaHistorial = false;
+    const inicio = (e.historial[0] || { ts: Date.now() }).ts;
+    const propios = new Set(e.historial.map(h => h.rol + h.texto));
+    const previos = (await buscarHistorialPrevio(message, userId) || []).filter(h => h.ts < inicio && !propios.has(h.rol + h.texto));
+    if (!previos.length) return;
+    e.historial = previos.concat(e.historial).slice(-cfg.ia.maxHistorial);
+    store.guardar();
+    console.log('📜 Historial completado (' + previos.length + ' mensajes previos): ' + userId);
+}
 async function guardarMedia(message, id) {
     try {
         const buffer = message._bufferPrueba || await downloadMediaMessage(message, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: sock.updateMediaMessage });
@@ -1130,6 +1153,7 @@ async function ejecutarIA(userId, e) {
     e.iaDue = null;
     const historial = e.historial || [];
     if (!clienteEsperaRespuesta(historial)) return; // ya le respondió alguien
+    const conDueno = duenoEnChat(e);
     const phone = userId.replace('@s.whatsapp.net', '');
     const pais = paisDe(phone, e);
     processingUsers.set(userId, Date.now());
@@ -1138,8 +1162,10 @@ async function ejecutarIA(userId, e) {
         const res = await ia.responder({
             historial, imagenes: cargarMediaPendiente(historial),
             pais, datosBancarios: datosBancariosIA(pais), tipoEvento: e.tipoEvento, esNavidad: !!e.esNavidad,
-            formEnviado: !!e.formEnviado, primeraVezIA: !e.iaYaRespondio, esEspanol: e.esEspanol !== false,
-            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates), persona: personaDelChat(e),
+            // Si Cristopher ya venía conversando, la IA sigue la charla: no saluda ni se presenta.
+            formEnviado: !!e.formEnviado, primeraVezIA: !e.iaYaRespondio && !conDueno, esEspanol: e.esEspanol !== false,
+            promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates), persona: conDueno && !e.iaYaRespondio ? null : personaDelChat(e),
+            duenoEnChat: conDueno, comprobantes: e.comprobantes || [], pasado: e.pasadoACristopher ? (e.pasado || { ts: Date.now() }) : null,
         });
         // Si el dueño escribió mientras la IA pensaba, la IA no envía nada.
         if (e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) return;
@@ -1152,8 +1178,9 @@ async function ejecutarIA(userId, e) {
         try { await sock.sendPresenceUpdate('paused', userId); } catch {}
         if (res.mensajes.length) {
             // Si la IA hizo una pregunta y el cliente aún no conoce los paquetes: a los 5 min sin respuesta, mensaje de valor.
-            if (!e.valorEnviado && res.mensajes.some(m => m.includes('?')) && !yaRecibioPaquetes(e) && !res.pasar_a_cristopher) e.valorDue = Date.now() + cfg.atencion.valorMin * 60 * 1000;
+            if (!e.valorEnviado && !conDueno && !e.sinSeguimientos && !e.pasadoACristopher && res.mensajes.some(m => m.includes('?')) && !yaRecibioPaquetes(e) && !res.pasar_a_cristopher) e.valorDue = Date.now() + cfg.atencion.valorMin * 60 * 1000;
             e.iaYaRespondio = true;
+            if (e.pasadoACristopher && e.pasado) e.pasado.retomada = true;
             if (!e.atencionIA) e.atencionIA = { desde: (indiceInicioAtencion(historial)), inicio: Date.now() };
             // Si no contesta en unos segundos: "¿Tiene alguna pregunta?" en un mensaje aparte (una vez por atención).
             const inicioAt = e.atencionIA.inicio;
@@ -1197,7 +1224,7 @@ async function ejecutarIA(userId, e) {
         }
         if (res.pasar_a_cristopher) {
             await pasarACristopher(userId, res.motivo || 'La IA necesita ayuda', 'Cliente: "' + ((ultimoCliente && ultimoCliente.texto) || '[archivo]').slice(0, 300) + '"');
-        } else if (ia.esNoche(Date.now()) && !e.retoma) {
+        } else if (ia.esNoche(Date.now()) && !e.retoma && !e.sinSeguimientos && !conDueno && res.mensajes.length) {
             // De noche solo responde; al día siguiente se retoma la venta.
             e.retoma = { ts: ia.proximaHoraEC(Date.now(), 10), creado: Date.now() }; // mañana 10:00 Ecuador
         }
@@ -1212,7 +1239,7 @@ async function ejecutarIA(userId, e) {
 // El cliente escribió algo que no es una opción del menú: lo atiende la IA (si está disponible).
 // El menú sigue activo: si después escribe un número, el flujo tradicional continúa.
 function iaAtiendeFueraDeMenu(userId, estado) {
-    if (!iaDisponible(estado)) return false;
+    if (!iaEncendida()) return false;
     programarIA(userId, estado);
     return true;
 }
@@ -1402,7 +1429,8 @@ async function tickProgramador() {
             try {
                 if (e.seg || e.retoma) await procesarSeguimientos(userId, e, ahora);
                 if (e.iaDue && ahora >= e.iaDue) {
-                    if (!iaDisponible(e, ahora)) { e.iaDue = null; continue; }
+                    if (!iaEncendida()) { e.iaDue = null; continue; }
+                    if (e.iaPausadaHasta > ahora) { e.iaDue = e.iaPausadaHasta; store.guardar(); continue; }
                     if (!ia.enHorario(ahora)) { e.iaDue = ia.proximaApertura(ahora); store.guardar(); continue; }
                     if (processingUsers.has(userId)) continue;
                     await ejecutarIA(userId, e);
@@ -1477,7 +1505,11 @@ async function enviarResumen(manual) {
 function cargarEstado() {
     const data = store.cargar();
     if (data) {
-        for (const [k, v] of Object.entries(data.userStates || {})) userStates.set(k, v);
+        const topePausa = Date.now() + cfg.ia.esperaDuenoMin * 60 * 1000;
+        for (const [k, v] of Object.entries(data.userStates || {})) {
+            if (v.iaPausadaHasta > topePausa) v.iaPausadaHasta = topePausa; // pausas de 12 h de la versión anterior
+            userStates.set(k, v);
+        }
         for (const [k, v] of Object.entries(data.seguimientoPersona || {})) seguimientoPersona.set(k, v);
         clienteContador = data.clienteContador || 0;
         resumenInfo = data.resumen || {};
@@ -1655,17 +1687,16 @@ async function manejarUpsert({ messages, type }) {
                             respondioPostSecuencia: false, seguimiento1Enviado: false,
                             seguimiento2Enviado: false, seguimiento3Enviado: false,
                             seguimiento4Enviado: false, seguimiento7dEnviado: false,
-                            duenoAtendio: true, conversacionLibre: false,
+                            duenoAtendio: true, conversacionLibre: false, faltaHistorial: true,
                             menuMapa: null, opcionesUsadas: [], intentoMenuB: 0, creado: Date.now()
                         });
                     } else { e.duenoAtendio = true; }
                     e = userStates.get(userId);
-                    // El dueño escribió: se pausan la IA (12 h) y los seguimientos de este chat.
-                    e.iaPausadaHasta = Date.now() + cfg.ia.pausaDuenoHoras * 60 * 60 * 1000;
+                    // El dueño escribió: se pausan la IA (unos minutos) y los seguimientos de este chat.
+                    e.iaPausadaHasta = Date.now() + cfg.ia.esperaDuenoMin * 60 * 1000;
                     e.iaDue = null; e.retoma = null; e.pasadoACristopher = false;
                     e.segIA = null; e.sinSeguimientos = 'usted tomó la conversación';
-                    const txtDueno = message.message?.conversation || message.message?.extendedTextMessage?.text ||
-                        message.message?.imageMessage?.caption || (message.message?.imageMessage ? '[Imagen]' : '[Mensaje]');
+                    const txtDueno = textoDeMensaje(message) || '[Mensaje]';
                     if (message.message) registrarHistorial(userId, 'dueno', txtDueno);
                     console.log('\ud83d\udc64 Due\u00f1o atendi\u00f3: ' + userId);
                     continue;
@@ -1686,11 +1717,13 @@ async function manejarUpsert({ messages, type }) {
                 // Guardar en el historial lo que escribe el cliente (lo usa la IA).
                 if (estado) {
                     let extra;
-                    if (mediaMsg && estado.secuenciaCompleta) {
+                    if (mediaMsg && (estado.secuenciaCompleta || estado.duenoAtendio)) {
                         const idMedia = (message.key.id || String(Date.now())).replace(/[^A-Za-z0-9]/g, '');
                         if (await guardarMedia(message, idMedia)) extra = { media: idMedia, mediaTipo: mediaMsg.mimetype || 'image/jpeg' };
                     }
                     registrarHistorial(userId, 'cliente', messageText || (mediaMsg ? '[Archivo]' : ''), extra);
+                    // Chat que empezó el dueño y el bot no conocía: se pide lo anterior mientras corre la espera.
+                    if (estado.faltaHistorial) completarHistorial(message, userId, estado).catch(err => console.error('⚠️ Historial previo:', err.message));
                 }
                 if (!messageText) {
                     // Foto o PDF sin texto: solo interesa después del flujo (comprobantes).
@@ -1791,14 +1824,10 @@ async function manejarUpsert({ messages, type }) {
                         if (message.pushName) estado.nombre = message.pushName;
                         registrarHistorial(userId, 'cliente', messageText);
                         for (const t of extras) registrarHistorial(userId, 'cliente', t);
-                        const ultDueno = [...previos].reverse().find(h => h.rol === 'dueno');
-                        if (ultDueno && Date.now() - ultDueno.ts < cfg.ia.pausaDuenoHoras * 3600 * 1000) {
-                            estado.iaPausadaHasta = ultDueno.ts + cfg.ia.pausaDuenoHoras * 3600 * 1000;
-                        }
                         programarIA(userId, estado);
                         console.log('📜 Cliente antiguo (' + previos.length + ' mensajes previos): ' + userId);
                         await ia.notificar('Invitartes: escribió un cliente antiguo', '📱 +' + phone + (estado.nombre ? ' (' + estado.nombre + ')' : '') +
-                            '\n"' + messageText.slice(0, 200) + '"\n\n' + (estado.iaPausadaHasta > Date.now() ? 'Usted le escribió hace poco: la IA no responde por ahora.' : 'No se le mandó el menú. La IA le responde con el contexto de la conversación si usted no lo hace en ' + cfg.ia.esperaMin + ' min.'), phone);
+                            '\n"' + messageText.slice(0, 200) + '"\n\n' + 'No se le mandó el menú. La IA le responde con el contexto de la conversación si usted no lo hace en ' + (esperaAlDueno(estado) ? cfg.ia.esperaDuenoMin : cfg.ia.esperaMin) + ' min.', phone);
                         continue;
                     }
                     if (estado) continue; // otro mensaje ya lo atendió

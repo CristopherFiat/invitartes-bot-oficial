@@ -176,19 +176,35 @@ function fijarHoraEC(h, min = 0) {
     await esperar(200);
     assert(estado(XV).secuenciaCompleta);
     await dueno(XV, 'Hola! Soy Cristopher, ¿para qué fecha son los XV?');
-    assert(estado(XV).duenoAtendio && estado(XV).iaPausadaHasta > Date.now() + 11 * 3600 * 1000, 'IA pausada 12 h');
+    assert(estado(XV).duenoAtendio);
+    const t0XV = Date.now();
     await cliente(XV, 'Para el 14 de febrero');
-    assert(!estado(XV).iaDue, 'la IA no se programa mientras está pausada');
+    const esperaXV = estado(XV).iaDue - t0XV;
+    assert(esperaXV >= 10 * 60000 - 1000 && esperaXV < 10 * 60000 + 5000, 'le deja 10 min a Cristopher');
+    await cliente(XV, 'En Loja');
+    assert(estado(XV).iaDue - t0XV < 10 * 60000 + 5000, 'otro mensaje del cliente no reinicia los 10 min');
+    await T.tickProgramador(); await esperar();
+    assert.strictEqual(estado(XV).historial.at(-1).rol, 'cliente', 'antes de 10 min la IA no contesta');
     // Los mensajes del bot no cuentan como del dueño
     const historialXV = estado(XV).historial.filter(h => h.rol === 'dueno');
     assert.strictEqual(historialXV.length, 1, 'solo el mensaje real del dueño cuenta como dueño');
-    ok('XV: si escribe Cristopher se pausan IA (12 h) y seguimientos; los mensajes del bot no cuentan como suyos');
-    // Pasadas 12 h, la IA puede volver
+    // Si él contesta antes, la IA no entra
+    await dueno(XV, '¡Perfecto! Ya le ayudo');
+    assert(!estado(XV).iaDue, 'si contesta Cristopher, la IA no entra');
+    ok('XV: si escribe Cristopher, la IA le deja 10 min para contestar; si él contesta, no entra');
     estado(XV).iaPausadaHasta = Date.now() - 1;
     await cliente(XV, '¿Y el Élite incluye la galería de fotos?');
     await pasanTresMinutos(XV);
     assert.strictEqual(estado(XV).historial.at(-1).rol, 'ia');
-    ok('XV: pasadas las 12 h la IA vuelve a responder');
+    if (!REAL) {
+        const ctx = llamadasIA.at(-1).messages.at(-1).content;
+        assert(ctx.includes('Chats que venía atendiendo Cristopher') && ctx.includes('no salude') && !ctx.includes('Es su primera respuesta'), 'sigue la charla sin saludar');
+        assert(JSON.stringify(llamadasIA.at(-1).messages).includes('[Cristopher] Hola! Soy Cristopher'), 'la IA lee lo que él escribió');
+    }
+    assert(!estado(XV).valorDue && !estado(XV).retoma, 'sin mensaje de valor ni retoma en los chats que lleva él');
+    await cliente(XV, '¿Y cuánto demora?');
+    assert(estado(XV).iaDue - Date.now() < 61000, 'si ya conversa con la IA, contesta al minuto');
+    ok('XV: a los 10 min sigue la IA con el contexto, sin saludar de nuevo');
     mostrar('XV años', XV, 0);
 
     // 3) Cena de empresa: la promo navideña ya terminó; escribe algo fuera del menú y luego elige; escribe en plena secuencia
@@ -214,8 +230,9 @@ function fijarHoraEC(h, min = 0) {
     await pasanTresMinutos(NAV);
     iaOk(estado(NAV).pasadoACristopher, 'pide descuento => pasa a Cristopher');
     await cliente(NAV, '?');
-    iaOk(!estado(NAV).iaDue, 'después de pasar el chat, la IA se calla');
-    ok('Navidad: descuento extra => la IA pasa el chat y se calla');
+    iaOk(estado(NAV).iaDue - Date.now() > 9 * 60000, 'después de pasar el chat, primero le toca al equipo (10 min)');
+    estado(NAV).iaDue = null;
+    ok('Navidad: descuento extra => la IA pasa el chat y le deja 10 min al equipo');
     mostrar('Cena navideña', NAV, 0);
 
     // 4) Comprobante
@@ -246,17 +263,24 @@ function fijarHoraEC(h, min = 0) {
     // 6) ASESOR con la conversación libre
     await cliente(NOVIA, 'ASESOR');
     assert(estado(NOVIA).pasadoACristopher);
-    ok('ASESOR: pasa el chat y avisa por ntfy');
+    const nAs = de(NOVIA).length;
+    await cliente(NOVIA, '¿Y para cuándo estaría lista?');
+    assert(estado(NOVIA).iaDue - Date.now() > 9 * 60000, 'chat pasado: primero le toca al equipo');
+    await pasanTresMinutos(NOVIA);
+    assert(de(NOVIA).length > nAs, 'si nadie contesta, la IA sigue');
+    if (!REAL) assert(llamadasIA.at(-1).messages.at(-1).content.includes('YA se pasó al equipo'));
+    ok('ASESOR: pasa el chat y avisa por ntfy; si nadie contesta en 10 min, la IA sigue');
 
     // 7) Horario
     const base = Date.now();
     const a = (h) => { const d = new Date(base); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h + 5, 30); };
-    assert(!ia.enHorario(a(0) + 86400000 - 86400000) || true);
-    assert(!ia.enHorario(a(3)) && ia.enHorario(a(9)) && ia.enHorario(a(23)), 'horario 8:00-24:00');
-    assert(ia.esNoche(a(22)) && !ia.esNoche(a(21)), 'desde las 22:00 solo responde');
+    assert(ia.enHorario(a(0)) && ia.enHorario(a(3)) && ia.enHorario(a(23)), 'responde a toda hora');
+    assert(ia.esNoche(a(22)) && ia.esNoche(a(3)) && !ia.esNoche(a(8)) && !ia.esNoche(a(21)), 'de 22:00 a 8:00 solo responde');
+    const cuando = (h) => ia.contextoChat({ pais: 'ecuador', datosBancarios: 'x', historial: [] }, a(h));
+    assert(cuando(21).includes('el día de mañana, apenas puedan') && cuando(3).includes('hoy en la mañana') && cuando(11).includes('a más tardar el día de mañana'));
     const ctxNoche = ia.contextoChat({ pais: 'ecuador', datosBancarios: 'x', historial: [] }, a(22));
     assert(ctxNoche.includes('sin invitarlo a contratar'));
-    ok('Horario: 8:00 a 24:00, y de 22:00 a 24:00 solo responde');
+    ok('Horario: responde a toda hora, y de 22:00 a 8:00 no empuja la venta');
     // Promo de 7 días: el seguimiento la registra y la IA la respeta
     const PROMO = '593987000006';
     await cliente(PROMO, 'Hola'); await cliente(PROMO, '2'); await esperar(200);
@@ -268,17 +292,19 @@ function fijarHoraEC(h, min = 0) {
     assert(ctxPromo.includes('recibió la promoción de 7 días'));
     assert(ia.contextoChat({ pais: 'ecuador', datosBancarios: 'x', historial: [] }, Date.now()).includes('NO recibió la promoción'));
     ok('Promo de 7 días: quien la recibió tiene la galería gratis; los demás pagan +$20');
-    // De madrugada la IA espera a las 8:00
+    // De madrugada también responde
     const MAD = '593987000005';
     await cliente(MAD, 'Hola'); await cliente(MAD, '2'); await esperar(200);
     fijarHoraEC(2);
     await cliente(MAD, '¿Tienen disponibilidad para marzo?');
     await pasanTresMinutos(MAD);
-    assert(estado(MAD).historial.at(-1).rol === 'cliente' && estado(MAD).iaDue > Date.now(), 'de madrugada espera');
-    ok('Madrugada: la IA espera a las 8:00 para responder');
+    assert(estado(MAD).historial.at(-1).rol === 'ia', 'de madrugada responde');
+    assert(estado(MAD).retoma && ia.horaEcuador(estado(MAD).retoma.ts).h === 10, 'retoma a las 10:00 del mismo día');
+    estado(MAD).retoma = null;
+    ok('Madrugada: la IA responde y retoma a las 10:00');
     // Noche: responde y programa la retoma de mañana
     fijarHoraEC(22, 30);
-    estado(MAD).iaDue = Date.now() - 1;
+    await cliente(MAD, '¿Y para abril?'); estado(MAD).iaDue = Date.now() - 1;
     await T.tickProgramador(); await esperar();
     iaOk(estado(MAD).retoma, 'retoma programada');
     if (!estado(MAD).retoma) estado(MAD).retoma = { ts: ia.proximaHoraEC(Date.now(), 10), creado: Date.now() };
@@ -605,6 +631,20 @@ function fijarHoraEC(h, min = 0) {
     assert.deepStrictEqual(estado(REP).historial.filter(h => h.rol === 'dueno').map(h => h.texto), ['Buenas, con gusto'], 'su mensaje repetido se guarda una sola vez');
     assert(estado(REP).duenoAtendio, 'el bot sabe que usted tomó el chat');
     ok('Un mensaje suyo entregado varias veces cuenta una sola vez');
+
+    // Chat que empezó Cristopher y el bot no conocía: se completa con lo que conversaron antes
+    const CONO = '593987000027', jidCono = CONO + '@s.whatsapp.net';
+    fakeSock.fetchMessageHistory = async () => {
+        setTimeout(() => T.alRecibirHistorial({ syncType: 4, messages: [
+            { key: { remoteJid: jidCono, fromMe: false, id: 'HC1' }, messageTimestamp: hace(5), message: { conversation: 'Ya le hice el abono' } },
+        ] }), 10);
+        return 'id';
+    };
+    await dueno(CONO, 'Buenas noches, ya estamos con su diseño');
+    await cliente(CONO, '¿Puedo cambiar el color?'); await esperar(2000);
+    assert.deepStrictEqual(estado(CONO).historial.map(h => h.texto), ['Ya le hice el abono', 'Buenas noches, ya estamos con su diseño', '¿Puedo cambiar el color?'], 'historial completo y en orden');
+    assert(estado(CONO).iaDue - Date.now() > 9 * 60000);
+    ok('Chat que empezó usted: la IA pide lo conversado antes y espera 10 min');
 
     // 20) Aviso cuando el bot queda desconectado
     avisos.length = 0;
