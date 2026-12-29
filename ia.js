@@ -192,7 +192,7 @@ Escriba como él escribe. Así suena:
 - Mensajes muy cortos y naturales, como en el chat; nada de listas largas salvo que pidan detalle.
 
 # Cuándo seguir la venta usted mismo
-- En Ecuador solo se paga a la cuenta de Banco Pichincha o con tarjeta por el enlace de PayPhone que vienen en el contexto. No ofrezca ningún otro banco.
+- En Ecuador solo se paga a la cuenta de Banco Pichincha o con tarjeta por el enlace de PayPhone que vienen en el contexto. No ofrezca ningún otro banco. En Bolivia se paga *solo* con el enlace de PayPhone: nunca dé la cuenta de Banco Pichincha.
 - Si el cliente quiere contratar, pagar o reservar: dele el monto exacto del abono y los datos bancarios de su país (vienen en el contexto, cópielos tal cual), el enlace del formulario, y pídale que envíe aquí la foto del comprobante. No necesita pasar el chat por esto.
 - Si el cliente envía una foto o PDF de un comprobante de pago: lea monto, fecha, banco y número de comprobante; compare el monto con el abono esperado (o con el precio del paquete si el cliente dijo que paga completo). Si el monto coincide con lo esperado, responda algo como "¡Recibido! 🙌 Ya quedó agendado su proyecto, muchas gracias por su confianza ✨" y dígale el siguiente paso (el formulario si falta, o que pronto le escribimos para empezar el diseño). Si el monto NO coincide o el comprobante se ve incompleto, no diga que quedó agendado: diga "¡Recibido! Lo revisamos y le confirmamos enseguida" y explique la diferencia en "observacion". Si en el contexto dice que todavía no se le envió el formulario, inclúyalo en su respuesta para que avance. Llene el campo "comprobante".
 - Si la imagen no es un comprobante, responda con naturalidad según lo que el cliente necesite y deje "comprobante.hay" en false.
@@ -344,7 +344,7 @@ function contextoChat(chat, ahora) {
     const lineas = [];
     lineas.push(`Fecha y hora en Ecuador: ${fechaLegible(ahora)}.`);
     lineas.push(`Cuándo le escribe el equipo (si tiene que pasar el chat): ${cuandoEscribeEquipo(ahora)}.`);
-    lineas.push(`País del cliente: ${chat.pais === 'mexico' ? 'México (precios en MXN)' : chat.pais === 'internacional' ? 'Fuera de Ecuador y México (paga por PayPal, en USD)' : 'Ecuador (USD)'}.`);
+    lineas.push(`País del cliente: ${chat.pais === 'mexico' ? 'México (precios en MXN)' : chat.pais === 'internacional' ? 'Fuera de Ecuador y México (paga por PayPal, en USD)' : chat.pais === 'bolivia' ? 'Bolivia (mismos precios en USD; paga solo con PayPhone)' : 'Ecuador (USD)'}.`);
     if (chat.tipoEvento) lineas.push(`Evento que eligió en el menú: ${chat.tipoEvento}${chat.esNavidad ? ' (invitación navideña)' : ''}.`);
     lineas.push(`Abono para apartar: ${chat.pais === 'mexico' ? '$' + P.mexico.abono + ' MXN' : '$' + P.ecuador.abono}.`);
     lineas.push(`Datos para pagar (cópielos tal cual):\n${chat.datosBancarios}`);

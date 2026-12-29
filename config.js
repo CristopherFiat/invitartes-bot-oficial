@@ -127,6 +127,7 @@ module.exports = {
         ecuador: process.env.BANCO_ECUADOR ||
             'Banco Pichincha\nCuenta: 2216652652\nCédula: 1104753122\nTitular: ALVAREZ GRANDA, GUIDO CRISTOPHER' +
             '\n\nO con tarjeta de crédito o débito por PayPhone: ' + (process.env.PAYPHONE_LINK || 'https://ppls.me/FD8yXDGNmRXBoikkByZQg'),
+        bolivia: 'Con tarjeta de crédito o débito por PayPhone: ' + (process.env.PAYPHONE_LINK || 'https://ppls.me/FD8yXDGNmRXBoikkByZQg'),
         mexico: process.env.BANCO_MEXICO ||
             'BBVA Bancomer\nNombre: Uriel Dominguez Rodriguez\nTarjeta de débito: 4152 3143 4224 4319\n(o por PayPal: https://paypal.me/CristopherAlvarezG)',
         internacional: process.env.BANCO_INTERNACIONAL ||

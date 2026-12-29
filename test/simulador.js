@@ -698,6 +698,22 @@ function fijarHoraEC(h, min = 0) {
         ok('Alianzas: información exacta por país, una sola vez, y nada para mensajes automáticos ni clientes');
     }
 
+    // Bolivia: clientes normales pagan solo con PayPhone
+    {
+        const BOL = '59171234999';
+        await cliente(BOL, 'Hola'); await esperar(100);
+        await cliente(BOL, '2'); await esperar(500);
+        await cliente(BOL, 'apartar'); await esperar(200);
+        const t = de(BOL).join('\n');
+        assert(t.includes('ppls.me') && !/Pichincha|2216652652/.test(t), 'Bolivia sin Banco Pichincha');
+        await cliente(BOL, '¿Cómo pago?'); await pasanTresMinutos(BOL);
+        if (!REAL) {
+            const ctx = llamadasIA.at(-1).messages.at(-1).content;
+            assert(ctx.includes('Bolivia (mismos precios') && !/Pichincha|2216652652/.test(ctx), 'la IA no recibe la cuenta de Pichincha');
+        }
+        ok('Bolivia: solo PayPhone, también para clientes normales');
+    }
+
     // 20) Aviso cuando el bot queda desconectado
     avisos.length = 0;
     T.setDesconectado(Date.now() - 60 * 1000); await T.vigilarConexion();
