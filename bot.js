@@ -102,6 +102,12 @@ function getEjemplosBoda(contador) {
 function esMexico(phone) {
     return phone && phone.startsWith('52') && phone.length >= 12 && phone.length <= 13;
 }
+// Bolivia (+591): paga solo con PayPhone, nunca a la cuenta de Banco Pichincha. Acepta el número o el id del chat.
+function esBolivia(chat) {
+    let t = String(chat || '');
+    if (t.includes('@') && !t.endsWith('@s.whatsapp.net')) t = telefonos.get(t) || userStates.get(t)?.telefono || '';
+    return /^591\d{8}$/.test(t.split('@')[0]);
+}
 function esAngloparlante(phone) {
     const prefijos = [
         { code: '1', len: 11 }, { code: '44', len: 12 }, { code: '61', len: 11 },
@@ -163,6 +169,7 @@ function getDatosBancarios(phone, esEspanol) {
     } else if (!esEspanol) {
         return 'We start with a deposit of *$10*.\n\nVia PayPal:\n\ud83d\udc49 ' + PAYPAL + '\n\nThe rest is paid at delivery. \ud83d\ude0a';
     }
+    if (esBolivia(phone)) return '\ud83d\udcb3 Con tarjeta por PayPhone:\n\ud83d\udc49 ' + cfg.links.payphone;
     return '\ud83c\udfe6 *Banco Pichincha*\n\ud83d\udcb3 Cuenta: *2216652652*\n\ud83e\udeb6 C\u00e9dula: *1104753122*\n\ud83d\udc64 Titular: *ALVAREZ GRANDA, GUIDO CRISTOPHER*' +
         '\n\n\ud83d\udcb3 O con tarjeta por PayPhone:\n\ud83d\udc49 ' + cfg.links.payphone;
 }
@@ -632,10 +639,11 @@ async function manejarQuizMenu(userId, msg) {
             '\ud83d\udcdd https://invitartes.com/plataforma-administracion-eventos/\n' +
             '_(No es necesario llenarlo todo ahora. Lo m\u00e1s importante es la crom\u00e1tica o tem\u00e1tica; el resto nos lo puede pasar despu\u00e9s.)_\n\n' +
             '*2\ufe0f\u20e3 Aparte con un abono de $10:*\n' +
+            (esBolivia(userId) ? getDatosBancarios(userId, true) + '\n\n' :
             '\ud83c\udfe6 Banco Pichincha\n' +
             '\ud83d\udcb3 Cuenta: 2216652652\n' +
             '\ud83e\udea6 C\u00e9dula: 1104753122\n' +
-            '\ud83d\udc64 Titular: ALVAREZ GRANDA, GUIDO CRISTOPHER\n\n' +
+            '\ud83d\udc64 Titular: ALVAREZ GRANDA, GUIDO CRISTOPHER\n\n') +
             '\ud83d\udcf8 Cuando haga el abono, env\u00ednos aqu\u00ed la foto del comprobante.\n\n' +
             'El saldo restante lo cancela al momento de la entrega. \u2728\n' +
             '\ud83d\udee1\ufe0f Y recuerde: si no le encanta, le devolvemos su dinero.'
@@ -724,10 +732,11 @@ async function manejarQuizMenu2(userId, msg) {
             '\ud83d\udcdd https://invitartes.com/plataforma-administracion-eventos/\n' +
             '_(No es necesario llenarlo todo ahora. Lo m\u00e1s importante es la crom\u00e1tica o tem\u00e1tica; el resto nos lo puede pasar despu\u00e9s.)_\n\n' +
             '*2\ufe0f\u20e3 Aparte con un abono de $10:*\n' +
+            (esBolivia(userId) ? getDatosBancarios(userId, true) + '\n\n' :
             '\ud83c\udfe6 Banco Pichincha\n' +
             '\ud83d\udcb3 Cuenta: 2216652652\n' +
             '\ud83e\udea6 C\u00e9dula: 1104753122\n' +
-            '\ud83d\udc64 Titular: ALVAREZ GRANDA, GUIDO CRISTOPHER\n\n' +
+            '\ud83d\udc64 Titular: ALVAREZ GRANDA, GUIDO CRISTOPHER\n\n') +
             '\ud83d\udcf8 Cuando haga el abono, env\u00ednos aqu\u00ed la foto del comprobante.\n\n' +
             'El saldo restante lo cancela al momento de la entrega. \u2728\n' +
             '\ud83d\udee1\ufe0f Y recuerde: si no le encanta, le devolvemos su dinero.'
@@ -1027,11 +1036,13 @@ function paisDe(phone, e) {
     if (esMexico(phone)) return 'mexico';
     if (e && e.esEspanol === false) return 'internacional';
     if (esAngloparlante(phone)) return 'internacional';
+    if (esBolivia(phone)) return 'bolivia';
     return 'ecuador';
 }
 function datosBancariosIA(pais) {
     if (pais === 'mexico') return cfg.bancos.mexico;
     if (pais === 'internacional') return cfg.bancos.internacional;
+    if (pais === 'bolivia') return cfg.bancos.bolivia;
     return cfg.bancos.ecuador;
 }
 const iaEncendida = () => cfg.ia.activa && !!(process.env.ANTHROPIC_API_KEY || ia.__clientePrueba);
