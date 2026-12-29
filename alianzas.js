@@ -49,23 +49,54 @@ function mensajePaquetes(pais) {
         '*ÉLITE PLUS* — ' + precio('elitePlus') + ' 💎\nTodo lo del Élite + una página adicional de fotografías con código QR, para que sus invitados lo escaneen en el evento.';
 }
 
-// Cómo paga un aliado (o su cliente) el abono. La cuenta de Banco Pichincha es solo para Ecuador.
-function pagoAlianza(pais) {
+// Datos para pagar el abono en una alianza. La cuenta de Banco Pichincha es solo para Ecuador.
+const abonoAlianza = (pais) => (pais === 'mexico' ? '$' + MX.abono + ' MXN' : '$' + EC.abono + (pais === 'estados_unidos' ? ' USD' : ''));
+function datosPago(pais) {
     const link = '👉 ' + cfg.links.payphone;
     if (pais === 'ecuador') {
-        return 'Empezamos con un abono de *$' + EC.abono + '*:\n🏦 Banco Pichincha\n💳 Cuenta: 2216652652\n🪶 Cédula: 1104753122\n👤 Titular: ALVAREZ GRANDA, GUIDO CRISTOPHER\n\n💳 O con tarjeta por PayPhone:\n' + link;
+        return '🏦 Banco Pichincha\n💳 Cuenta: 2216652652\n🪶 Cédula: 1104753122\n👤 Titular: ALVAREZ GRANDA, GUIDO CRISTOPHER\n\n💳 O con tarjeta por PayPhone:\n' + link;
     }
-    if (pais === 'mexico') return 'Empezamos con un abono de *$' + MX.abono + ' MXN*, con tarjeta por PayPhone (se cobra como *' + cfg.alianzas.abonoMexicoUSD + ' USD*):\n' + link;
-    return 'Empezamos con un abono de *$' + EC.abono + (pais === 'estados_unidos' ? ' USD' : '') + '*, con tarjeta por PayPhone:\n' + link;
+    return '💳 Con tarjeta por PayPhone' + (pais === 'mexico' ? ' (se cobra como *' + cfg.alianzas.abonoMexicoUSD + ' USD*)' : '') + ':\n' + link;
+}
+const pagoAlianza = (pais) => 'Abono de ' + abonoAlianza(pais) + ':\n' + datosPago(pais);
+
+// Cómo empezar, en mensajes separados para que el aliado pueda reenviar a su cliente el formulario y los datos de pago.
+function mensajesComoEmpezar(pais) {
+    const usa = pais === 'estados_unidos'; // allí nos paga el aliado; en los demás países, su cliente
+    return [
+        'Cuando un cliente suyo necesite su invitación, *usted solamente debe enviarle este formulario* 😊',
+        '📝 ' + cfg.links.formulario + '\n(No es necesario llenarlo todo ahora — lo más importante es la cromática o temática. El resto nos lo puede pasar después.)',
+        'Luego ' + (usa ? 'usted' : 'su cliente') + ' nos ayuda con un *abonito de ' + abonoAlianza(pais) + '* y empezamos:',
+        datosPago(pais) + '\n\nEl saldo restante lo cancela al momento de recibir ' + (usa ? 'las' : 'sus') + ' invitaciones ✨',
+    ];
 }
 
-function mensajeComoEmpezar(pais) {
-    return 'Para iniciar, complete este formulario:\n📝 ' + cfg.links.formulario + '\n' +
-        (pais === 'mexico' ? '' : '(No es necesario llenarlo todo ahora — lo más importante es la cromática o temática. El resto nos lo puede pasar después.)\n') +
-        '\n' + pagoAlianza(pais) + '\n\nEl saldo restante lo cancela al momento de la entrega. ✨';
+// Cierre de la información: resumen con las ganancias, que es lo que más le interesa al aliado (texto de Cristopher).
+const RESUMEN = 'Le resumo cómo funciona la alianza';
+const PREGUNTA_FINAL = '¿Tiene algún cliente con boda o XV años próximos para comenzar?';
+const NOMBRE_PLAN = { essential: 'Essential', deluxe: 'Deluxe', elite: 'Élite', elitePlus: 'Élite Plus' };
+function mensajeResumen(pais, { negocio }) {
+    const usa = pais === 'estados_unidos', mx = pais === 'mexico';
+    const planes = (f) => PLANES.map(p => '• *' + NOMBRE_PLAN[p] + '* ' + f(p)).join('\n');
+    const marca = negocio === 'fotografo' ? '*su nombre va en cada invitación* con enlace a su Instagram' : '*su logo va en cada invitación*';
+    let pasos;
+    if (usa) {
+        pasos = '1️⃣ Usted les ofrece las invitaciones a sus clientes al precio que decida.\n2️⃣ Nosotros hacemos todo el diseño.\n3️⃣ A nosotros nos paga el valor del plan y *la diferencia es su ganancia*:\n\n' +
+            planes(p => 'nos paga ' + usd(EC[p]) + ' USD');
+    } else {
+        const precio = (p) => (mx ? mxn(MX[p]) + ' MXN' : usd(EC[p]));
+        const monto = (n) => (mx ? mxn(n) + ' MXN' : usd(n));
+        const gana = mx ? G.mexico : G.ecuador;
+        pasos = '1️⃣ Usted les ofrece las invitaciones a sus clientes y nos pasa su contacto.\n2️⃣ Nosotros los atendemos y hacemos todo el diseño.\n3️⃣ Usted gana por cada invitación:\n\n' +
+            planes(p => '(' + precio(p) + '): gana *' + monto(gana[p]) + '*') +
+            '\n\nPor ejemplo, con 4 clientes en Élite al mes, gana *' + monto(4 * gana.elite) + '*.';
+    }
+    return RESUMEN + ' 😊\n\n' + pasos + '\n\nAdemás, ' + marca + ', para que los invitados también lo conozcan 📸\n\n' +
+        'El formulario y los datos de pago que le envié son para cuando un cliente quiera empezar; ' +
+        (usa ? 'ser aliado no tiene ningún costo.' : '*usted no tiene que pagar nada*.');
 }
 
-// Mensajes 1 a 4 para el aliado interesado, sin repetir lo que ya se le envió en el chat.
+// Mensajes para el aliado interesado (1 a 4 del documento y el resumen al final), sin repetir lo que ya se le envió en el chat.
 function mensajesAlianza(pais, datos, historial = []) {
     if (!['ecuador', 'bolivia', 'mexico', 'estados_unidos'].includes(pais)) return [];
     const enviado = historial.filter(h => h.rol !== 'cliente').map(h => (h.texto || '').replace(/\*/g, ''));
@@ -74,7 +105,8 @@ function mensajesAlianza(pais, datos, historial = []) {
     const marca1 = pais === 'estados_unidos' ? 'se queda con la diferencia' : 'usted gana ' + (pais === 'mexico' ? lista(G.mexico, mxn) : lista(G.ecuador, usd));
     if (!ya(marca1)) msgs.push(mensajeComoFunciona(pais, datos));
     if (!ya('ESSENTIAL', EJEMPLO.essential, pais === 'mexico' ? mxn(MX.essential) : usd(EC.essential))) msgs.push('Estos son nuestros planes:', mensajePaquetes(pais));
-    if (!ya(cfg.links.formulario, 'abono')) msgs.push(mensajeComoEmpezar(pais));
+    if (!ya(cfg.links.formulario)) msgs.push(...mensajesComoEmpezar(pais));
+    if (!ya(RESUMEN)) msgs.push(mensajeResumen(pais, datos), PREGUNTA_FINAL); // la pregunta va sola, en su propio mensaje
     return msgs;
 }
 
@@ -101,14 +133,14 @@ Si tiene duda, no mencione alianzas ni comisiones. Pregunte solo: "¡Con gusto! 
 *A quien no es un aliado nunca le hable de alianzas, comisiones ni ganancias*, tampoco si es un cliente que llegó recomendado por un aliado.
 
 Cómo atender la alianza (estas reglas mandan sobre las de venta, también de noche):
-- La primera vez que muestra interés o pregunta cómo funciona: ponga alianza.enviar_info = true y deje "mensajes" vacío. El sistema envía solo la explicación con sus ganancias, los planes y cómo empezar, con los montos de su país. No los escriba usted. Solo si además preguntó algo que esa información no contesta, ponga esa respuesta en "mensajes" (sale después).
+- La primera vez que muestra interés o pregunta cómo funciona: ponga alianza.enviar_info = true y deje "mensajes" vacío. El sistema envía solo la explicación con sus ganancias, los planes, cómo empezar y un resumen final de la alianza, con los montos de su país. No los escriba usted. Solo si además preguntó algo que esa información no contesta, ponga esa respuesta en "mensajes" (sale después).
 - Si el contexto dice que esa información ya se le envió, enviar_info = false y conteste solo lo que pregunta, en uno o dos párrafos cortos.
 - No salude ni se presente, no le pregunte la fecha de "su evento", no le recomiende un paquete para él y no use urgencia. invitar_preguntas = false y detener_seguimientos = true.
 - Si el contexto dice que es de otro país, o no se conoce el país: pregúntele desde dónde nos escribe y no ponga enviar_info ni dé montos. Cuando lo diga: si es Ecuador, Bolivia, México o Estados Unidos, póngalo en alianza.pais y siga normal; si es otro país, pase el chat al equipo.
 - Si la conversación es en inglés, no ponga enviar_info: pase el chat al equipo.
 Ganancia del aliado por cada cliente (use solo la de su país, nunca mezcle monedas):
-- Ecuador y Bolivia (USD): ${PLANES.map(p => ({ essential: 'Essential', deluxe: 'Deluxe', elite: 'Élite', elitePlus: 'Élite Plus' }[p]) + ' ' + usd(EC[p]) + ' → gana ' + usd(G.ecuador[p])).join('; ')}.
-- México (MXN): ${PLANES.map(p => ({ essential: 'Essential', deluxe: 'Deluxe', elite: 'Élite', elitePlus: 'Élite Plus' }[p]) + ' ' + mxn(MX[p]) + ' → gana ' + mxn(G.mexico[p])).join('; ')}.
+- Ecuador y Bolivia (USD): ${PLANES.map(p => NOMBRE_PLAN[p] + ' ' + usd(EC[p]) + ' → gana ' + usd(G.ecuador[p])).join('; ')}.
+- México (MXN): ${PLANES.map(p => NOMBRE_PLAN[p] + ' ' + mxn(MX[p]) + ' → gana ' + mxn(G.mexico[p])).join('; ')}.
 - Estados Unidos: no hay comisión fija. El aliado nos paga ${lista(EC, usd)} USD según el plan, cobra a su cliente lo que decida y se queda con la diferencia.
 Respuestas a sus preguntas:
 - ¿Qué tengo que hacer? Solo recomendarnos. Nosotros atendemos al cliente, diseñamos y entregamos.

@@ -663,24 +663,26 @@ function fijarHoraEC(h, min = 0) {
         assert(estado(ALI).iaDue, 'cuando escribe la persona, sí');
         await pasanTresMinutos(ALI);
         const m = de(ALI);
-        assert.strictEqual(m.length, 4, 'mensajes 1 a 4');
+        assert.strictEqual(m.length, 9, 'explicación, planes, cómo empezar en 4 mensajes, resumen y pregunta');
+        assert(m[3].startsWith('Cuando un cliente suyo necesite su invitación') && m[4].startsWith('📝') && !m[4].includes('abon') && m[5].includes('abonito de $10'), 'el formulario aclara que es para sus clientes');
+        assert(m[7].startsWith('Le resumo') && m[7].includes('*Élite Plus* ($150): gana *$35*') && m[7].includes('gana *$120*') && m[8].includes('algún cliente con boda'), 'resumen con ganancias al final');
         assert(m[0].startsWith('¡Gracias por responder, Ana! 😊') && m[0].includes('usted gana $15, $20, $30 o $35') && m[0].includes('su logo va en la invitación'));
         assert.strictEqual(m[1], 'Estos son nuestros planes:');
-        assert(m[2].includes('$85') && m[2].includes('$150') && m[3].includes('2216652652'));
+        assert(m[2].includes('$85') && m[2].includes('$150') && m[6].includes('2216652652'));
         assert(estado(ALI).sinSeguimientos && !estado(ALI).valorDue && !estado(ALI).segIA, 'sin seguimientos de cliente');
         await cliente(ALI, '¿Y cuándo me pagan?');
         await pasanTresMinutos(ALI);
-        assert.strictEqual(de(ALI).length, 5, 'la información no se repite');
+        assert.strictEqual(de(ALI).length, 10, 'la información no se repite');
         assert(JSON.stringify(llamadasIA.at(-1).messages).includes('YA se le envió'), 'la IA sabe que ya se envió');
 
         const pedir = async (tel, texto) => { await cliente(tel, texto); await pasanTresMinutos(tel); return de(tel).join('\n'); };
         const mx = await pedir('5215512345678', 'Hola, soy fotógrafa, ¿cómo sería la alianza?');
         assert(mx.startsWith('¡Gracias por escribirnos!') && mx.includes('usted gana $200, $300, $450 o $550 MXN') && mx.includes('Instagram'), mx);
-        assert(mx.includes('$170 MXN') && mx.includes('8.54 USD') && !/Pichincha|2216652652|\$85\b/.test(mx) && !mx.includes('Bienvenido'), 'México en pesos y sin menú');
+        assert(mx.includes('$170 MXN') && mx.includes('8.54 USD') && mx.includes('abonito de $170 MXN') && mx.includes('gana *$1,800 MXN*') && !/Pichincha|2216652652|\$85\b/.test(mx) && !mx.includes('Bienvenido'), 'México en pesos y sin menú');
         const bo = await pedir('59171234567', 'Hola, ¿cómo sería la alianza?');
         assert(bo.includes('usted gana $15') && bo.includes('ppls.me') && !bo.includes('Pichincha'), 'Bolivia solo PayPhone');
         const us = await pedir('13055550123', 'Hola, ¿cómo sería la alianza?');
-        assert(us.includes('se queda con la diferencia') && !us.includes('usted gana') && !us.includes('Pichincha'), 'Estados Unidos sin comisión fija');
+        assert(us.includes('se queda con la diferencia') && us.includes('la diferencia es su ganancia') && !us.includes('no tiene que pagar nada') && !us.includes('usted gana') && !us.includes('Pichincha'), 'Estados Unidos sin comisión fija');
         const pe = await pedir('51987654321', 'Hola, ¿cómo sería la alianza?');
         assert(/qué país/.test(pe) && !pe.includes('$'), 'otro país: pregunta y no da montos');
 
