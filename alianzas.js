@@ -49,25 +49,23 @@ function mensajePaquetes(pais) {
         '*ÉLITE PLUS* — ' + precio('elitePlus') + ' 💎\nTodo lo del Élite + una página adicional de fotografías con código QR, para que sus invitados lo escaneen en el evento.';
 }
 
-// Cómo paga un aliado (o su cliente) el abono. La cuenta de Banco Pichincha es solo para Ecuador.
-function pagoAlianza(pais) {
+// Datos para pagar el abono en una alianza. La cuenta de Banco Pichincha es solo para Ecuador.
+const abonoAlianza = (pais) => (pais === 'mexico' ? '$' + MX.abono + ' MXN' : '$' + EC.abono + (pais === 'estados_unidos' ? ' USD' : ''));
+function datosPago(pais) {
     const link = '👉 ' + cfg.links.payphone;
     if (pais === 'ecuador') {
-        return 'Empezamos con un abono de *$' + EC.abono + '*:\n🏦 Banco Pichincha\n💳 Cuenta: 2216652652\n🪶 Cédula: 1104753122\n👤 Titular: ALVAREZ GRANDA, GUIDO CRISTOPHER\n\n💳 O con tarjeta por PayPhone:\n' + link;
+        return '🏦 Banco Pichincha\n💳 Cuenta: 2216652652\n🪶 Cédula: 1104753122\n👤 Titular: ALVAREZ GRANDA, GUIDO CRISTOPHER\n\n💳 O con tarjeta por PayPhone:\n' + link;
     }
-    if (pais === 'mexico') return 'Empezamos con un abono de *$' + MX.abono + ' MXN*, con tarjeta por PayPhone (se cobra como *' + cfg.alianzas.abonoMexicoUSD + ' USD*):\n' + link;
-    return 'Empezamos con un abono de *$' + EC.abono + (pais === 'estados_unidos' ? ' USD' : '') + '*, con tarjeta por PayPhone:\n' + link;
+    return '💳 Con tarjeta por PayPhone' + (pais === 'mexico' ? ' (se cobra como *' + cfg.alianzas.abonoMexicoUSD + ' USD*)' : '') + ':\n' + link;
 }
+const pagoAlianza = (pais) => 'Abono de ' + abonoAlianza(pais) + ':\n' + datosPago(pais);
 
 function mensajeComoEmpezar(pais) {
-    const abono = pais === 'mexico' ? '$' + MX.abono + ' MXN' : '$' + EC.abono + (pais === 'estados_unidos' ? ' USD' : '');
-    // En Estados Unidos nos paga el aliado; en los demás países, su cliente.
-    const intro = '📌 *Este ' + (pais === 'estados_unidos' ? 'formulario' : 'mensaje') + ' es para sus clientes.* Solamente debe enviarles este formulario a las personas que necesiten invitaciones. ' +
-        (pais === 'estados_unidos' ? 'Luego usted nos ayuda con un *abonito de ' + abono + '* y empezamos; el saldo restante lo cancela al entregarle las invitaciones.'
-            : 'Luego ellas nos ayudan con un *abonito de ' + abono + '* y empezamos; el saldo restante lo cancelan al entregarles sus invitaciones.');
-    return intro + '\n\nPara iniciar, complete este formulario:\n📝 ' + cfg.links.formulario + '\n' +
-        (pais === 'mexico' ? '' : '(No es necesario llenarlo todo ahora — lo más importante es la cromática o temática. El resto nos lo puede pasar después.)\n') +
-        '\n' + pagoAlianza(pais) + '\n\nEl saldo restante lo cancela al momento de la entrega. ✨';
+    const usa = pais === 'estados_unidos'; // allí nos paga el aliado; en los demás países, su cliente
+    return 'Cuando un cliente suyo necesite su invitación, *usted solamente debe enviarle este formulario* 😊\n\n📝 ' + cfg.links.formulario + '\n' +
+        '(No es necesario llenarlo todo ahora — lo más importante es la cromática o temática. El resto nos lo puede pasar después.)\n\n' +
+        'Luego ' + (usa ? 'usted' : 'su cliente') + ' nos ayuda con un *abonito de ' + abonoAlianza(pais) + '* y empezamos:\n\n' + datosPago(pais) + '\n\n' +
+        'El saldo restante lo cancela ' + (usa ? 'usted al momento de recibir las invitaciones' : 'su cliente al momento de recibir sus invitaciones') + '. ✨';
 }
 
 // Cierre de la información: resumen con las ganancias, que es lo que más le interesa al aliado (texto de Cristopher).
@@ -104,7 +102,7 @@ function mensajesAlianza(pais, datos, historial = []) {
     const marca1 = pais === 'estados_unidos' ? 'se queda con la diferencia' : 'usted gana ' + (pais === 'mexico' ? lista(G.mexico, mxn) : lista(G.ecuador, usd));
     if (!ya(marca1)) msgs.push(mensajeComoFunciona(pais, datos));
     if (!ya('ESSENTIAL', EJEMPLO.essential, pais === 'mexico' ? mxn(MX.essential) : usd(EC.essential))) msgs.push('Estos son nuestros planes:', mensajePaquetes(pais));
-    if (!ya(cfg.links.formulario, 'abono')) msgs.push(mensajeComoEmpezar(pais));
+    if (!ya(cfg.links.formulario, 'abon')) msgs.push(mensajeComoEmpezar(pais));
     if (!ya(RESUMEN)) msgs.push(mensajeResumen(pais, datos), PREGUNTA_FINAL); // la pregunta va sola, en su propio mensaje
     return msgs;
 }

@@ -664,7 +664,7 @@ function fijarHoraEC(h, min = 0) {
         await pasanTresMinutos(ALI);
         const m = de(ALI);
         assert.strictEqual(m.length, 6, 'mensajes 1 a 4, resumen y pregunta');
-        assert(m[3].startsWith('📌 *Este mensaje es para sus clientes.*') && m[3].includes('abonito de $10'), 'el formulario aclara que es para sus clientes');
+        assert(m[3].startsWith('Cuando un cliente suyo necesite su invitación') && m[3].includes('abonito de $10'), 'el formulario aclara que es para sus clientes');
         assert(m[4].startsWith('Le resumo') && m[4].includes('*Élite Plus* ($150): gana *$35*') && m[4].includes('gana *$120*') && m[5].includes('algún cliente con boda'), 'resumen con ganancias al final');
         assert(m[0].startsWith('¡Gracias por responder, Ana! 😊') && m[0].includes('usted gana $15, $20, $30 o $35') && m[0].includes('su logo va en la invitación'));
         assert.strictEqual(m[1], 'Estos son nuestros planes:');
