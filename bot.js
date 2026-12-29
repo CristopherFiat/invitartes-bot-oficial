@@ -13,6 +13,7 @@ const store = require('./store');
 const resumen = require('./resumen');
 const modelos = require('./modelos');
 const ia = require('./ia');
+const alianzas = require('./alianzas');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -1149,6 +1150,12 @@ function cargarMediaPendiente(historial) {
     }
     return imagenes;
 }
+// Número real de cada chat (WhatsApp a veces identifica el chat con un LID en lugar del número).
+const telefonos = new Map();
+function telefonoDe(userId, e) {
+    if (userId.endsWith('@s.whatsapp.net')) return soloNumero(userId);
+    return telefonos.get(userId) || (e && e.telefono) || '';
+}
 async function ejecutarIA(userId, e) {
     e.iaDue = null;
     const historial = e.historial || [];
@@ -1156,6 +1163,8 @@ async function ejecutarIA(userId, e) {
     const conDueno = duenoEnChat(e);
     const phone = userId.replace('@s.whatsapp.net', '');
     const pais = paisDe(phone, e);
+    let paisAl = e.paisAlianza || alianzas.paisAlianza(telefonoDe(userId, e));
+    let infoAlianza = false;
     processingUsers.set(userId, Date.now());
     try {
         try { await sock.sendPresenceUpdate('composing', userId); } catch {}
@@ -1166,7 +1175,25 @@ async function ejecutarIA(userId, e) {
             formEnviado: !!e.formEnviado, primeraVezIA: !e.iaYaRespondio && !conDueno, esEspanol: e.esEspanol !== false,
             promo7d: e.promo7d || null, masVendidos: modelos.textoMasVendidos(userStates), persona: conDueno && !e.iaYaRespondio ? null : personaDelChat(e),
             duenoEnChat: conDueno, comprobantes: e.comprobantes || [], pasado: e.pasadoACristopher ? (e.pasado || { ts: Date.now() }) : null,
+            nombre: e.nombre || '', paisAlianza: paisAl, infoAlianza: !!e.infoAlianza,
         });
+        // Alianza (wedding planners, fotógrafos…): los textos con montos y pagos los pone el sistema, según el país.
+        const al = res.alianza || {};
+        if (al.es_alianza) {
+            e.esAlianza = true;
+            e.sinSeguimientos = 'es una alianza, no un cliente';
+            e.segIA = null; e.valorDue = null; e.propuestaDue = null; e.retoma = null;
+            if (['', 'otro'].includes(paisAl) && al.pais) { paisAl = al.pais; e.paisAlianza = al.pais; }
+            if (al.enviar_info && !e.infoAlianza) {
+                const info = alianzas.mensajesAlianza(paisAl, { nombre: String(al.nombre || '').trim().slice(0, 40), negocio: al.negocio, respondioPropuesta: !!al.respondio_propuesta }, historial);
+                if (!info.length && !res.mensajes.length) {
+                    if (['', 'otro'].includes(paisAl)) res.mensajes = ['¡Con gusto! 😊 ¿Desde qué país nos escribe?'];
+                    else { res.pasar_a_cristopher = true; res.motivo = res.motivo || 'Un aliado pregunta por la alianza y ya tiene toda la información'; }
+                }
+                infoAlianza = info.length > 0;
+                res.mensajes = info.concat(res.mensajes);
+            }
+        }
         // Si el dueño escribió mientras la IA pensaba, la IA no envía nada.
         if (e.iaPausadaHasta && e.iaPausadaHasta > Date.now()) return;
         for (const texto of res.mensajes) {
@@ -1176,6 +1203,7 @@ async function ejecutarIA(userId, e) {
             await sendText(userId, texto, 'ia');
         }
         try { await sock.sendPresenceUpdate('paused', userId); } catch {}
+        if (infoAlianza) e.infoAlianza = true;
         if (res.mensajes.length) {
             // Si la IA hizo una pregunta y el cliente aún no conoce los paquetes: a los 5 min sin respuesta, mensaje de valor.
             if (!e.valorEnviado && !conDueno && !e.sinSeguimientos && !e.pasadoACristopher && res.mensajes.some(m => m.includes('?')) && !yaRecibioPaquetes(e) && !res.pasar_a_cristopher) e.valorDue = Date.now() + cfg.atencion.valorMin * 60 * 1000;
@@ -1185,7 +1213,7 @@ async function ejecutarIA(userId, e) {
             // Si no contesta en unos segundos: "¿Tiene alguna pregunta?" en un mensaje aparte (una vez por atención).
             const inicioAt = e.atencionIA.inicio;
             if (cfg.atencion.dudaSeg > 0 && e.esEspanol !== false && !res.pasar_a_cristopher && !ia.esNoche(Date.now()) &&
-                res.invitar_preguntas !== false &&
+                res.invitar_preguntas !== false && !e.esAlianza &&
                 (e.dudaAtencion !== inicioAt || yaTieneInfoCompleta(e)) && !res.mensajes.some(m => /alguna (otra )?pregunta/i.test(m))) {
                 const marca = e.historial.length;
                 setTimeout(async () => {
@@ -1644,6 +1672,12 @@ async function manejarUpsert({ messages, type }) {
                 const alterno = message.key.remoteJidAlt;
                 const userId = alterno && !userStates.has(message.key.remoteJid) && userStates.has(alterno) ? alterno : message.key.remoteJid;
                 const phone = userId ? userId.replace('@s.whatsapp.net', '') : '';
+                const jidNumero = [message.key.remoteJid, alterno].find(j => j?.endsWith('@s.whatsapp.net'));
+                if (jidNumero && jidNumero !== userId) {
+                    telefonos.set(userId, soloNumero(jidNumero));
+                    const est = userStates.get(userId);
+                    if (est) est.telefono = soloNumero(jidNumero);
+                }
                 // Mensajes temporales, de una sola vista, etc. traen el contenido envuelto.
                 if (message.message) message.message = normalizeMessageContent(message.message);
                 // Chat del dueño (su propio número o el que recibe el resumen): no es un cliente.
@@ -1848,6 +1882,13 @@ async function manejarUpsert({ messages, type }) {
                     if (message.pushName) estado.nombre = message.pushName;
                     registrarHistorial(userId, 'cliente', messageText);
                     console.log('\ud83c\udd95 Cliente #' + clienteContador + ' | ' + phone);
+                    if (iaEncendida() && alianzas.hablaDeAlianza(messageText)) {
+                        // Un negocio que pregunta por una alianza: sin menú de clientes, lo atiende la IA.
+                        Object.assign(estado, { paso: 'libre', esEspanol: true, secuenciaCompleta: true, respondioPostSecuencia: true, conversacionLibre: true });
+                        processingUsers.delete(userId);
+                        programarIA(userId, estado);
+                        continue;
+                    }
                     if (esKeywordGuia(messageText)) {
                         estado.paso = 'guia_segmento';
                         enviarGuiaGratuita(userId, true).catch(console.error);
@@ -1949,6 +1990,11 @@ async function manejarUpsert({ messages, type }) {
                         await manejarQuiz(userId, messageText || '');
                     }
                     processingUsers.delete(userId);
+                    continue;
+                }
+                if (estado.paso === 'bienvenida' && iaEncendida() && alianzas.hablaDeAlianza(messageText)) {
+                    estado.esEspanol = true;
+                    programarIA(userId, estado);
                     continue;
                 }
                 if (estado.paso === 'bienvenida') {
