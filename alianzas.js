@@ -63,7 +63,7 @@ const pagoAlianza = (pais) => 'Abono de ' + abonoAlianza(pais) + ':\n' + datosPa
 function mensajeComoEmpezar(pais) {
     const usa = pais === 'estados_unidos'; // allí nos paga el aliado; en los demás países, su cliente
     return 'Cuando un cliente suyo necesite su invitación, *usted solamente debe enviarle este formulario* 😊\n\n📝 ' + cfg.links.formulario + '\n' +
-        '(No es necesario llenarlo todo ahora — lo más importante es la cromática o temática. El resto nos lo puede pasar después.)\n\n' +
+        '(No es necesario que su cliente llene todo desde el inicio; lo más importante es la cromática o temática. El resto nos lo puede pasar después.)\n\n' +
         'Luego ' + (usa ? 'usted' : 'su cliente') + ' nos ayuda con un *abonito de ' + abonoAlianza(pais) + '* y empezamos:\n\n' + datosPago(pais) + '\n\n' +
         'El saldo restante lo cancela ' + (usa ? 'usted al momento de recibir las invitaciones' : 'su cliente al momento de recibir sus invitaciones') + '. ✨';
 }
