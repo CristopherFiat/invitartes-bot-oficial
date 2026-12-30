@@ -952,7 +952,8 @@ async function enviarFlujoPaquetes(userId, esEspanol, tipoEvento, phone) {
         programarSeguimientos(userId, esEspanol, phone, personaInicial);
         // Si el cliente escribió mientras se enviaba la secuencia, ese mensaje no se pierde:
         // cuenta como respuesta (no van los seguimientos) y la IA lo contesta si nadie lo hace.
-        if (estado && estado.escribioDuranteSecuencia) {
+        // Lo mismo si preguntó por la promoción al inicio y el menú siguió de largo.
+        if (estado && (estado.escribioDuranteSecuencia || (iaEncendida() && ia.promoPendiente(estado.historial)))) {
             estado.escribioDuranteSecuencia = false;
             estado.respondioPostSecuencia = true;
             programarIA(userId, estado);
