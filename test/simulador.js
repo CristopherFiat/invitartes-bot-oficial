@@ -36,7 +36,7 @@ const fakeSock = {
     user: { id: '593959639762:1@s.whatsapp.net' },
     async sendMessage(jid, content, opts) {
         const texto = content.text || content.caption || (content.audio ? '[audio]' : '');
-        enviados.push({ jid, texto });
+        enviados.push({ jid, texto, imagen: content.image?.url || '' });
         // Como Baileys: el propio envío vuelve como evento 'append' con fromMe.
         setImmediate(() => T.manejar({ type: 'append', messages: [{ key: { remoteJid: jid, fromMe: true, id: opts.messageId }, messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: texto } }] }));
         return { key: { id: opts.messageId } };
@@ -426,6 +426,20 @@ function fijarHoraEC(h, min = 0) {
     assert(guardado.resumen && guardado.resumen.ultimoDia, 'recuerda el día del último resumen');
     ok('Estado guardado en disco (sobrevive a deploys)');
 
+    // Catálogo e imágenes según el evento
+    const catalogoDe = async (phone, opcion) => {
+        await cliente(phone, 'Hola'); await cliente(phone, opcion);
+        return enviados.filter(m => m.jid.startsWith(phone) && m.texto.includes('le enviamos nuestro catálogo')).map(m => m.imagen);
+    };
+    const [catXV, catBoda, catOtro] = [await catalogoDe('593987000901', '1'), await catalogoDe('593987000902', '2'), await catalogoDe('593987000903', '3')];
+    assert(catXV.length === 1 && catXV[0].includes('catalogoxvanios.png'), 'XV: su propia imagen de catálogo');
+    assert(catBoda.length === 1 && catBoda[0].includes('cataloco.png'), 'boda: imagen de catálogo de boda');
+    assert.deepStrictEqual(catOtro, catBoda, 'otro evento: la misma imagen que boda');
+    const ej1 = enviados.find(m => m.jid.startsWith('593987000901') && m.texto.startsWith('*Ejemplo 1*'));
+    assert(ej1.texto.includes('/alina-sophia-') && ej1.imagen.includes('ChatGPT-Image-17-sept-2026'), 'XV: el Ejemplo 1 es Alina Sophia con su imagen');
+    assert(!de('593987000901').some(t => t.includes('lucy-oficial')), 'XV: ya no sale Lucy como ejemplo');
+    ok('Catálogo: imagen de XV para 15 años y de boda para lo demás; Ejemplo 1 de XV es Alina Sophia');
+
     // 11) Modelos por color y ranking de ventas
     const modelos = require('../modelos');
     const VERDE = 'https://invitarts.com/boda-cristina-josue-una-celebracion-unica/';
@@ -433,6 +447,9 @@ function fijarHoraEC(h, min = 0) {
     assert.deepStrictEqual(modelos.modelosEnTexto('Mire este: invitarts.com/x y ' + VERDE.replace('https://', 'https://www.') + '?utm=1'), [VERDE], 'reconoce el enlace aunque cambie un poco');
     const guia = modelos.textoGuia('https://invitartes.com/catalogo/');
     assert(guia.includes('verde salvia y dorado') && guia.includes(VERDE) && guia.includes('Bautizo de niña'), 'la guía tiene colores y tipo de evento');
+    const lineaDe = (t) => guia.split('\n').filter(l => l.includes('*' + t)).join(' ');
+    for (const [t, parte] of [['Rapunzel', 'rashell-santillan'], ['Verdes', 'corina'], ['Celeste', 'johanna'], ['Alicia', 'sheyla'], ['Bosque encantado', 'alina-sophia'], ['Vincent van Gogh', 'anghelith'], ['La noche estrellada', 'quinceanos-de-victoria'], ['La princesa y el sapo', 'vivi-zambrano'], ['La bella y la bestia', 'lia-haro'], ['La bella y la bestia', 'rosa-eterna'], ['Rosa', 'bianca-rosell'], ['Valiente', 'ema-montesdeoca']]) assert(lineaDe(t).includes(parte), 'tema de XV: ' + t);
+    assert(modelos.MODELOS.every(m => !m.tema || m.evento === 'XV años'), 'las temáticas son solo de XV años');
     const t0 = Date.now();
     const chatsM = new Map([
         ['a', { modelosEnviados: { [VERDE]: t0, [NEGRO]: t0 }, comprobantes: [{ ts: t0 + 1000 }] }],

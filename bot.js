@@ -32,8 +32,9 @@ const FIREBASE_URLS = {
     imagenSobres:      BASE + 'JAlove.webp?alt=media&token=8ac373fa-f9a6-496e-aa96-7bfd20db85a1',
     imagenBoda2:       BASE + 'negro.webp?alt=media&token=89dd36ae-6e03-45d9-ae4a-8bba71a02315',
     imagenLia:         BASE + 'lia.webp?alt=media',
-    imagenCatalogo:    BASE + 'catalogue_11zon.webp?alt=media&token=e8760350-1beb-4687-ae76-4f57fd40ac4f',
-    imagenLucy:        BASE + '16c-scaled_11zon_11zon.webp?alt=media&token=12a0f8e3-6d5b-416c-b70d-7b1ee98d4d0a',
+    imagenCatalogo:    BASE + 'cataloco.png?alt=media&token=c3901a0b-4630-431d-af9b-d060e5c010a8',     // bodas y cualquier otro evento
+    imagenCatalogoXV:  BASE + 'catalogoxvanios.png?alt=media&token=326b1b4e-1dee-470c-9a18-a4ed1bac01fa', // 15 años
+    imagenAlina:       BASE + 'ChatGPT-Image-17-sept-2026-11_49_00%20%281%29.webp?alt=media&token=6cc98d3f-fcd7-4b32-82d3-56a9ea5d62b2',
     imagenRafaela:     BASE + '15-scaled_11zon_11zon.webp?alt=media&token=e8ac5e53-6282-4ba8-8735-02d57ffc8622',
     imagenSheyla:      BASE + '11c-scaled_11zon_11zon.webp?alt=media&token=3c729c2e-aaae-41cb-9c7d-d22e70389dc3',
     imagenRemarketingBoda:   BASE + 're_boda.webp?alt=media&token=fc94abde-5f00-40cf-bc18-549484f3b00b',
@@ -41,6 +42,8 @@ const FIREBASE_URLS = {
     imagenAbono15:     BASE + 'abono15.webp?alt=media&token=8bb13a3b-3d8f-417f-bf28-797dec10bace',
     imagenAbonoBoda:   BASE + 'abonoboda.webp?alt=media&token=50b28afb-0a96-42ee-b74a-91f68691e113',
 };
+
+const imagenCatalogoDe = (tipoEvento) => tipoEvento === 'xv' ? FIREBASE_URLS.imagenCatalogoXV : FIREBASE_URLS.imagenCatalogo;
 
 const userStates      = new Map();
 const processingUsers = new Map();
@@ -86,7 +89,7 @@ const EJEMPLOS = {
         { img: FIREBASE_URLS.imagenBoda2,  caption: '💌 *Ejemplo 2 — Boda* ✨\n\nHugo y Nickole eligieron un estilo oscuro y elegante que dejó a todos sin palabras.\n👉 https://invitarts.com/boda-hugo-nickole-una-celebracion-unica-muestras/' },
     ],
     xv: [
-        { img: FIREBASE_URLS.imagenLucy,    caption: '👑 *Ejemplo 1 — XV Años* 🌸\n\nLucy convirtió su invitación en un cuento de hadas que sus invitados no querían cerrar.\n👉 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-oficial/' },
+        { img: FIREBASE_URLS.imagenAlina,    caption: '👑 *Ejemplo 1 — XV Años* 🌸\n\nEn un bosque encantado, entre flores y luz dorada, una princesa está por cumplir su sueño... Alina Sophia le invita a vivir la magia de sus XV. 👑🌿\n👉 https://invitarts.com/alina-sophia-%e2%9c%a8-mis-xv-una-celebracion-unica/' },
         { img: FIREBASE_URLS.imagenRafaela, caption: '💕 *Ejemplo 2 — XV Años* 🌸\n\nRafaela eligió cada detalle y el resultado fue una invitación que contó su historia al deslizar.\n👉 https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/' },
     ],
     otro: [
@@ -362,7 +365,7 @@ async function enviarPuenteEmocional(userId, tipoEvento, esEspanol) {
             await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
             await sendImage(userId, ejsBoda[1].img, ejsBoda[1].caption);
         } else if (tipoEvento === 'xv') {
-            await sendImage(userId, FIREBASE_URLS.imagenLucy, '\ud83c\udf38 *Ejemplo 1 \u2014 XV A\u00f1os* \ud83c\udf38\u2728\n\nLucy te invita a vivir su cuento de hadas. \ud83d\udc51\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-oficial/');
+            await sendImage(userId, FIREBASE_URLS.imagenAlina, '\ud83c\udf38 *Ejemplo 1 \u2014 XV A\u00f1os* \ud83c\udf38\u2728\n\nEn un bosque encantado, entre flores y luz dorada, una princesa está por cumplir su sueño... Alina Sophia le invita a vivir la magia de sus XV. 👑🌿\n\ud83d\udc49 https://invitarts.com/alina-sophia-%e2%9c%a8-mis-xv-una-celebracion-unica/');
             await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
             await sendImage(userId, FIREBASE_URLS.imagenRafaela, '\ud83c\udf38 *Ejemplo 2 \u2014 XV A\u00f1os* \ud83c\udf38\u2728\n\nRafaela te invita a descubrir c\u00f3mo contin\u00faa su historia. \ud83d\udc51\ud83d\udc95\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/');
         } else {
@@ -402,7 +405,7 @@ async function manejarOpcionMenuB(userId, opcionNum, esEspanol, phone) {
         processingUsers.delete(userId); return;
     }
     if (idOriginal === '2') {
-        await sendImage(userId, FIREBASE_URLS.imagenCatalogo,
+        await sendImage(userId, imagenCatalogoDe(estado.tipoEvento),
             esEspanol
                 ? '\u00a1Con todo cari\u00f1o le enviamos nuestro cat\u00e1logo! \ud83c\udf89\n\n\u00c9chele un vistazo: https://invitartes.com/catalogo/\n\nPuede elegir un modelo o creamos un dise\u00f1o \u00fanico seg\u00fan sus colores e ideas. \ud83d\udc9b'
                 : 'Here is our catalog! \ud83c\udf89\n\nTake a look: https://invitartes.com/catalogo/ \ud83d\udc9b');
@@ -968,13 +971,13 @@ async function enviarSecuenciaXV(userId, phone) {
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
         await sendText(userId, 'Con nuestra plataforma podr\u00e1:\n\n\u2705 Confirmaciones de asistencia en tiempo real.\n\u2705 Control total de invitados.\n\u2705 Invitados informados desde un solo lugar.\n\u2705 Invitaci\u00f3n digital totalmente personalizada.\n\u2705 Galer\u00eda colaborativa de fotograf\u00edas.\n\u2705 Reportes y estad\u00edsticas.\n\n\u2728 Adem\u00e1s, contamos con funciones exclusivas desarrolladas por *Invitartes* que preferimos explicar durante la asesor\u00eda, ya que forman parte del valor diferencial de nuestra plataforma \u2014 *\u00fanica en el mercado*. \ud83d\udc51');
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
-        await sendImage(userId, FIREBASE_URLS.imagenLucy, '*Ejemplo 1* \ud83c\udf38\u2728\n\n\u00c9rase una vez una princesa que so\u00f1aba con esta noche... Lucy te invita a vivir su cuento de hadas. \ud83d\udc51\n\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-oficial/');
+        await sendImage(userId, FIREBASE_URLS.imagenAlina, '*Ejemplo 1* \ud83c\udf38\u2728\n\nEn un bosque encantado, entre flores y luz dorada, una princesa está por cumplir su sueño... Alina Sophia le invita a vivir la magia de sus XV. 👑🌿\n\n\ud83d\udc49 https://invitarts.com/alina-sophia-%e2%9c%a8-mis-xv-una-celebracion-unica/');
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
         await sendImage(userId, FIREBASE_URLS.imagenRafaela, '*Ejemplo 2* \ud83c\udf38\u2728\n\nRafaela te invita a descubrir c\u00f3mo contin\u00faa su historia. \ud83d\udc51\ud83d\udc95\n\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/');
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
         await sendImage(userId, FIREBASE_URLS.imagenSheyla, '*Ejemplo 3* \ud83c\udf38\u2728\n\nSheyla quiere que seas parte de su cuento. \ud83d\udc51\u2728\n\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-sheyla-muestra/');
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
-        await sendImage(userId, FIREBASE_URLS.imagenCatalogo, '\u00a1Con todo cari\u00f1o le enviamos nuestro cat\u00e1logo! \ud83c\udf89\n\n\u00c9chele un vistazo: https://invitartes.com/catalogo/\n\nPuede elegir un modelo o creamos un dise\u00f1o \u00fanico. \ud83d\udc9b');
+        await sendImage(userId, imagenCatalogoDe('xv'), '\u00a1Con todo cari\u00f1o le enviamos nuestro cat\u00e1logo! \ud83c\udf89\n\n\u00c9chele un vistazo: https://invitartes.com/catalogo/\n\nPuede elegir un modelo o creamos un dise\u00f1o \u00fanico. \ud83d\udc9b');
         await enviarFlujoPaquetes(userId, true, 'xv', phone);
     } catch (err) { console.error('\u274c Error secuencia XV:', err.message); }
     finally { processingUsers.delete(userId); }
@@ -996,9 +999,9 @@ async function enviarSecuencia(userId, esEspanol, tipoEvento, phone) {
             await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
             await sendImage(userId, ejsBoda2[1].img, ejsBoda2[1].caption);
         } else if (tipoEvento === 'xv') {
-            await sendImage(userId, FIREBASE_URLS.imagenLucy, esEspanol
-                ? '\ud83c\udf38 *Ejemplo 1 \u2014 XV A\u00f1os* \ud83c\udf38\u2728\n\nLucy te invita a vivir su cuento de hadas. \ud83d\udc51\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-oficial/'
-                : '\ud83c\udf38 *Example 1 \u2014 Sweet 15* \ud83c\udf38\u2728\n\nLucy invites you to live her fairy tale. \ud83d\udc51\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anos-lucy-oficial/');
+            await sendImage(userId, FIREBASE_URLS.imagenAlina, esEspanol
+                ? '\ud83c\udf38 *Ejemplo 1 \u2014 XV A\u00f1os* \ud83c\udf38\u2728\n\nEn un bosque encantado, entre flores y luz dorada, una princesa está por cumplir su sueño... Alina Sophia le invita a vivir la magia de sus XV. 👑🌿\n\ud83d\udc49 https://invitarts.com/alina-sophia-%e2%9c%a8-mis-xv-una-celebracion-unica/'
+                : '\ud83c\udf38 *Example 1 \u2014 Sweet 15* \ud83c\udf38\u2728\n\nIn an enchanted forest, among flowers and golden light, a princess is about to live her dream... Alina Sophia invites you to share the magic of her Sweet 15. 👑🌿\n\ud83d\udc49 https://invitarts.com/alina-sophia-%e2%9c%a8-mis-xv-una-celebracion-unica/');
             await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
             await sendImage(userId, FIREBASE_URLS.imagenRafaela, esEspanol
                 ? '\ud83c\udf38 *Ejemplo 2 \u2014 XV A\u00f1os* \ud83c\udf38\u2728\n\nRafaela te invita a descubrir c\u00f3mo contin\u00faa su historia. \ud83d\udc51\ud83d\udc95\n\ud83d\udc49 https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/'
@@ -1022,7 +1025,7 @@ async function enviarSecuencia(userId, esEspanol, tipoEvento, phone) {
             }
         }
         await sleep(2000); if (userStates.get(userId)?.duenoAtendio) return;
-        await sendImage(userId, FIREBASE_URLS.imagenCatalogo, esEspanol
+        await sendImage(userId, imagenCatalogoDe(tipoEvento), esEspanol
             ? '\u00a1Con todo cari\u00f1o le enviamos nuestro cat\u00e1logo! \ud83c\udf89\n\n\u00c9chele un vistazo: https://invitartes.com/catalogo/\n\nPuede elegir un modelo o creamos un dise\u00f1o \u00fanico. \ud83d\udc9b'
             : 'We are happy to share our catalog! \ud83c\udf89\n\nTake a look: https://invitartes.com/catalogo/ \ud83d\udc9b');
         await enviarFlujoPaquetes(userId, esEspanol, tipoEvento, phone);
