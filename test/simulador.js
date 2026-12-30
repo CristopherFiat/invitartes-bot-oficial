@@ -295,6 +295,21 @@ function fijarHoraEC(h, min = 0) {
     assert(ctxPromo.includes('recibió la promoción de 7 días'));
     assert(ia.contextoChat({ pais: 'ecuador', datosBancarios: 'x', historial: [] }, Date.now()).includes('NO recibió la promoción'));
     ok('Promo de 7 días: quien la recibió tiene la galería gratis; los demás pagan +$20');
+    // Promoción de 15 años: si la pregunta en el menú, la IA la contesta al terminar la información automática
+    {
+        const X = '593987000071', Y = '593987000072', Z = '593987000073';
+        await cliente(X, 'Hola, ¿cómo funciona la promoción de 15 años?'); await cliente(X, '1'); await esperar(200);
+        assert(estado(X).iaDue && estado(X).respondioPostSecuencia, 'la pregunta queda para la IA');
+        await pasanTresMinutos(X);
+        if (!REAL) assert(llamadasIA.at(-1).messages.at(-1).content.includes('preguntó por una promoción y todavía no'), 'la IA sabe qué preguntó');
+        assert(!ia.promoPendiente(estado(X).historial), 'una vez contestada ya no está pendiente');
+        await cliente(Y, 'Hola'); await cliente(Y, 'info para mis 15 años con la promo'); await esperar(200);
+        assert(estado(Y).iaDue, 'también si elige 15 años escribiéndolo');
+        await cliente(Z, 'Hola'); await cliente(Z, '1'); await esperar(200);
+        assert(!estado(Z).iaDue && estado(Z).seg, 'quien no pregunta sigue el flujo de siempre');
+        assert(!/promoci|cartulina/i.test(de(Z).join(' ')), 'y el bot no menciona la promoción');
+        ok('Promoción de 15 años: solo se contesta a quien pregunta');
+    }
     // De madrugada también responde
     const MAD = '593987000005';
     await cliente(MAD, 'Hola'); await cliente(MAD, '2'); await esperar(200);

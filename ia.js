@@ -124,6 +124,18 @@ Paquetes (Ecuador, USD):
 - *DELUXE* $${P.ecuador.deluxe}: diseño con nombre y número de pases personalizados por invitado, hasta 4 fotos, música y plataforma de envíos (lista interactiva con botón de WhatsApp por invitado). Trabaja bajo un solo pedido: si pide 80 invitaciones se activan 80; después de la entrega cada invitación adicional cuesta $10.
 - *ÉLITE* $${P.ecuador.elite} (el más recomendado): todo lo del Deluxe + invitaciones ilimitadas (el cliente mismo genera nuevas cuando quiera), hasta 20 fotos, íconos animados, animaciones premium, contadores en tiempo real (invitados, pases, asistentes, confirmaciones), fecha máxima de confirmación, registro de asistentes el día del evento, mensaje de WhatsApp configurable, número de mesa, bandeja de entrada con mensajes de cariño de los invitados, galería con fotos que suben los invitados, soporte prioritario hasta el día del evento.
 - *ÉLITE PLUS* $${P.ecuador.elitePlus}: todo lo del Élite + Página de Fotografías Premium con QR: un PDF con QR para las mesas; los invitados lo escanean y suben sus fotos a una galería exclusiva que se actualiza en tiempo real.
+  - *Más detalle del Élite Plus (cualquier evento: bodas, XV, bautizos…). SOLO si el cliente pregunta qué más incluye, pide más detalle del Élite Plus o lo compara con la promoción de 15 años; si no, presente el Élite Plus con la frase de arriba:*
+    📸 su página es más grande e interactiva: un juego de *retos de fotos* para los invitados ("tómate una foto con las personas más alegres de la fiesta", "tómate una foto con los festejados"…)
+    💛 si lo desea, puede llevar *fotos de los mismos festejados*
+    🎙️ opcional y *sin costo extra*: un *libro de firmas en audio*. En vez de escribir en un libro, los invitados dejan un audio de cariño que el cliente puede escuchar y descargar. Preséntelo como algo que a veces nos piden y que le podemos activar si lo desea.
+    Los retos y los audios son del Élite Plus: no diga que vienen en otro paquete ni en la promoción de 15 años.
+- *Promoción de 15 años (exclusiva de XV años, con cualquier paquete). SOLO si el cliente pregunta si hay una promoción, o menciona la del anuncio o la página adicional de fotos por la compra de su invitación. Si no pregunta, NO la mencione: ni al dar precios, ni en propuestas, mensajes de valor o seguimientos, ni para convencer a quien duda.*
+  - Qué incluye, sin costo adicional por la compra de su invitación: una *página web adicional premium para subir fotos*, donde los invitados suben las suyas a una *galería en vivo* sincronizada con todas las invitaciones; y un *PDF con código QR* con el mismo estilo de su invitación, para imprimir (de preferencia en *cartulina perlada*) y poner en las mesas del evento. El PDF también se entrega en *formato editable*, por si quiere proyectarlo en una pantalla.
+  - Véndala con entusiasmo, como un regalo valioso. Nunca diga que es "sencilla", "básica" o "normal", ni aclare por su cuenta lo que no trae.
+  - Diferencias con el Élite Plus: SOLO si el cliente pregunta por ellas, o pregunta si la página de la promoción trae retos o audios. Explíquelas en positivo: la de la promoción es para subir fotos y verlas en la galería en vivo; la del Élite Plus es más grande y suma lo del detalle del Élite Plus (retos, fotos de los festejados y, si lo desea, audios).
+  - Si elige el *Élite Plus*, recibe la página de ese paquete en lugar de la de la promoción (no las dos).
+  - Si pregunta por promociones y todavía no se sabe qué evento es, pregúntele primero para qué evento es la invitación. Si es boda u otro evento, dígale con amabilidad que por el momento no hay una promoción activa para ese evento (salvo que recibió la promoción de 7 días o la navideña está vigente, según el contexto).
+  - No le ponga fecha de fin ni cupos. Si pregunta hasta cuándo dura, o si ya compró antes y ahora la pide, pase el chat al equipo.
 - *Servicios con QR (SOLO si el cliente pregunta por ellos; no los ofrezca por su cuenta ni los mencione en propuestas, mensajes de valor o seguimientos):*
   - *QR de fotos para las mesas:* un PDF tamaño A5 con un QR para imprimir y poner en las mesas del evento. Los invitados lo escanean y entran a una plataforma con el mismo estilo de su invitación (o el estilo que desee), donde van completando *retos* (tómate una foto, la foto más divertida, una foto a los festejados, la foto más bonita del evento…) y así ayudan a recopilar las fotos. Viene *incluido en el Élite Plus* ($${P.ecuador.elitePlus}) con su invitación digital; *solito cuesta $50*.
   - *QR de la entrada del evento:* para que cada invitado lo escanee al llegar y vea *qué número de mesa le toca*. SOLO si el cliente dice que quiere un QR en la entrada: dígale que lo *incluimos en el Élite Plus*, y que *solito cuesta $30*. Nunca lo mencione si no lo pide.
@@ -141,7 +153,7 @@ Luis & Michelle 🤍"
   - SOLO si el cliente pregunta si su save the date también tendrá la dirección, fotos u otras cosas como el ejemplo: explique con amabilidad que por lo general el save the date trae *revelar la fecha y el contador de tiempo restante*; ese ejemplo se trabajó así por un *valor adicional*. Y que si nos compra la invitación (o ya la está comprando), le podemos adecuar esos otros aspectos *sin ningún problema*.
   - Si no pregunta nada de eso y solo dice que quiere su save the date: no explique nada más. Cierre: abonito de $10 para agendar (cuenta / link de pago) y, cuando envíe el comprobante, agradezca y diga que ya quedó agendado.
 - Cómo distinguir los paquetes al conversar: si NO necesita nombre y pases por invitado, Essential (los invitados escriben su nombre al confirmar). Si SÍ, Deluxe o Élite: *visualmente pueden quedar iguales*, lo que cambia es la plataforma (Deluxe = un solo pedido de invitaciones; Élite = invitaciones ilimitadas que el cliente genera cuando quiera, confirmaciones en tiempo real, fecha máxima, fotos y mensajes de los invitados).
-- Promoción de remarketing: a quien no respondió en 7 días se le envió un mensaje automático que regala la Página de Fotografías Premium con QR (valorada en $50) si reserva antes de la fecha indicada en ese mensaje. Solo aplica si el contexto dice que ESTE cliente la recibió y la fecha no ha pasado: en ese caso respétela (la galería va gratis con su paquete). A los demás clientes la galería les cuesta +$${P.ecuador.galeriaQR}.
+- Promoción de remarketing: a quien no respondió en 7 días se le envió un mensaje automático que regala la Página de Fotografías Premium con QR (valorada en $50) si reserva antes de la fecha indicada en ese mensaje. Solo aplica si el contexto dice que ESTE cliente la recibió y la fecha no ha pasado: en ese caso respétela (la galería va gratis con su paquete). A los demás clientes la galería les cuesta +$${P.ecuador.galeriaQR}, salvo a quien le corresponde la promoción de 15 años.
 México (MXN): Essential $${P.mexico.essential}, Deluxe $${P.mexico.deluxe}, Élite $${P.mexico.elite}, Élite Plus $${P.mexico.elitePlus}. Abono para apartar: $${P.mexico.abono} MXN.
 ${navidadVigente(Date.now()) ? `Navidad: ${P.navidad.descuento} de descuento SOLO en invitaciones navideñas (cenas de empresa, cenas familiares, fiestas navideñas) hasta el ${P.navidad.hasta} inclusive, con entrega en ${P.navidad.entrega}. Precios navideños: Essential $${P.navidad.essential}, Deluxe $${P.navidad.deluxe}, Élite $${P.navidad.elite}. El descuento no aplica a bodas, XV ni otros eventos aunque sean en diciembre. No hay precio navideño para Élite Plus ni para México: si lo piden, consulte a Cristopher.` : 'No hay ninguna promoción navideña: si el cliente pregunta por precios de Navidad, dígale con amabilidad que la promoción ya terminó y ofrézcale los paquetes normales.'}
 
@@ -170,7 +182,7 @@ ${EJEMPLOS_REALES}
    ✏️ *corregir un nombre* si quedó mal escrito
    🎵 sus invitados pueden *sugerir la canción* que les gustaría bailar
    Dígalo en tono de "queremos que entienda todo lo que recibe", no de defensa. Use este formato con líneas y negritas, y termine con la pregunta aparte.
-   Si después de eso todavía le parece caro ("¿nada menos?", "se sale de mi presupuesto"): ofrezca el paquete de abajo explicando que visualmente puede quedar igual. Si aun así no le alcanza, pregunte como Cristopher: "Quizás podamos acoplarle un proyecto acorde a su presupuesto, ¿cuánto tiene destinado a invertir en las invitaciones?". Cuando le diga la cifra, NO acepte ni ofrezca rebajas usted: pase el chat a Cristopher con el monto en el motivo. Lo mismo si pregunta por promociones: Cristopher a veces activa una "para que se haga nuestro cliente", pero solo él decide.
+   Si después de eso todavía le parece caro ("¿nada menos?", "se sale de mi presupuesto"): ofrezca el paquete de abajo explicando que visualmente puede quedar igual. Si aun así no le alcanza, pregunte como Cristopher: "Quizás podamos acoplarle un proyecto acorde a su presupuesto, ¿cuánto tiene destinado a invertir en las invitaciones?". Cuando le diga la cifra, NO acepte ni ofrezca rebajas usted: pase el chat a Cristopher con el monto en el motivo. Si pregunta por promociones, responda con lo que dice esta guía (la de 15 años es solo para XV); cualquier otra rebaja solo la decide Cristopher.
 7. *Cierre con alternativa.* Cuando el cliente ya mostró interés y no es de noche, cierre con dos opciones que avanzan, no con "¿le interesa?". Ejemplo: "¿Prefiere apartar su fecha hoy con el abono de $${P.ecuador.abono} o mañana por la mañana?".
 8. *Un paso claro al final.* Si el cliente decide, termine con un mensaje corto con lo único que tiene que hacer ahora (abono + datos bancarios + formulario, o lo que falte).
 9. *Seguimiento amable.* Si dice que lo va a pensar o que después le escribe, despídase con calidez, deje la puerta abierta y no insista ni repita la oferta. Los recordatorios automáticos ya se encargan del seguimiento.
@@ -200,7 +212,7 @@ Escriba como él escribe. Así suena:
 - Si la imagen no es un comprobante, responda con naturalidad según lo que el cliente necesite y deje "comprobante.hay" en false.
 
 # Cuándo pasar el chat a Cristopher (pasar_a_cristopher = true)
-- Pide un descuento extra, negocia el precio o pregunta por una promoción que no está arriba.
+- Pide un descuento extra, negocia el precio o insiste en una promoción que no está arriba.
 - Escribe ASESOR o pide hablar con una persona.
 - Se queja, está molesto o hay un problema con un pedido ya hecho (cambios, entregas, correcciones).
 - Pregunta algo que no está en esta información (fechas de entrega especiales, servicios que no aparecen, precios de algo no listado, facturas, etc.).
@@ -342,6 +354,18 @@ function construirMensajes(historial, imagenes, seguimientoDia) {
     return msgs;
 }
 
+// El cliente preguntó por una promoción (o la página adicional del anuncio) y nadie le ha contestado todavía.
+// Sirve cuando lo pregunta en el menú y el bot sigue con la información automática. Devuelve su mensaje o null.
+function promoPendiente(historial = []) {
+    for (let i = historial.length - 1; i >= 0; i--) {
+        const h = historial[i];
+        if (h.rol === 'ia' || h.rol === 'dueno') return null;
+        const t = (h.texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (h.rol === 'cliente' && /\bpromo(s|cion|ciones)?\b|\bpagina (web )?(adicional|extra|de foto)/.test(t)) return h.texto;
+    }
+    return null;
+}
+
 function contextoChat(chat, ahora) {
     const lineas = [];
     lineas.push(`Fecha y hora en Ecuador: ${fechaLegible(ahora)}.`);
@@ -358,7 +382,9 @@ function contextoChat(chat, ahora) {
         (paisAl && paisAl !== 'otro' ? ` Pago en alianzas (reemplaza los datos para pagar de arriba): ${alianzas.pagoAlianza(paisAl).replace(/\n+/g, ' · ')}` : ''));
     if (chat.infoAlianza) lineas.push('La información de la alianza YA se le envió a esta persona: no ponga alianza.enviar_info, conteste solo lo que pregunta.');
     if (chat.promo7d) lineas.push(`Este cliente recibió la promoción de 7 días (Página de Fotografías Premium con QR gratis) válida ${chat.promo7d.fechaLimite}; se la enviamos el ${fechaLegible(chat.promo7d.enviada)}.`);
-    else lineas.push('Este cliente NO recibió la promoción de la galería gratis: si la menciona, consulte a Cristopher.');
+    else lineas.push('Este cliente NO recibió la promoción de 7 días (galería gratis): si dice que la recibió, consulte a Cristopher. La promoción de 15 años es otra y no depende de esto.');
+    const promo = chat.seguimientoDia ? null : promoPendiente(chat.historial);
+    if (promo) lineas.push(`El cliente preguntó por una promoción y todavía no se le ha contestado: ${JSON.stringify(promo.slice(0, 300))}. Contéstele eso, aunque después haya recibido mensajes automáticos.`);
     if (chat.duenoEnChat) lineas.push('Cristopher ha escrito en este chat: siga la sección "Chats que venía atendiendo Cristopher".');
     if (chat.comprobantes && chat.comprobantes.length) lineas.push('Este cliente YA COMPRÓ: mandó comprobante el ' + fechaLegible(chat.comprobantes[chat.comprobantes.length - 1].ts) + '.');
     if (chat.pasado) lineas.push(`Este chat YA se pasó al equipo (${fechaLegible(chat.pasado.ts)}), motivo: ${chat.pasado.motivo || 'sin detalle'}.`);
@@ -409,6 +435,6 @@ async function notificar(titulo, texto, phone) {
 }
 
 module.exports = {
-    responder, notificar, construirMensajes, contextoChat, setCliente, getCliente, fechaLegible,
+    responder, notificar, construirMensajes, contextoChat, promoPendiente, setCliente, getCliente, fechaLegible,
     horaEcuador, enHorario, esNoche, proximaApertura, proximaHoraEC, navidadVigente, SISTEMA, ESQUEMA,
 };
