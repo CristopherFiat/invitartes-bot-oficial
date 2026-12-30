@@ -23,7 +23,7 @@ const MODELOS = [
     { url: 'https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/', evento: 'XV años', colores: 'café chocolate, crema y dorado', estilo: 'cuento "Érase una vez"' },
     { url: 'https://invitarts.com/milenna-guzman-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/', evento: 'XV años', colores: 'negro y plateado', estilo: 'moderno elegante' },
     { url: 'https://invitartes.com/erase-una-vez-mis-xv-anos-sheyla-muestra/', evento: 'XV años', colores: 'morado, azul noche y dorado', estilo: 'cuento de hadas', tema: 'Alicia en el país de las maravillas' },
-    { url: 'https://invitarts.com/mis-xv-rashell-santillan-una-celebracion-unica/', evento: 'XV años', colores: '', estilo: '', tema: 'Rapunzel (Enredados)' },
+    { url: 'https://invitarts.com/mis-xv-rashell-santillan-una-celebracion-unica/', evento: 'XV años', colores: 'lila y dorado', estilo: '', tema: 'Rapunzel (Enredados)' },
     { url: 'https://invitartes.com/erase-una-vez-mis-xv-anos-corina/', evento: 'XV años', colores: 'verde agua, verde esmeralda y dorado', estilo: 'cuento "Érase una vez"', tema: 'Verdes en general (verde agua, esmeralda…)' },
     { url: 'https://invitartes.com/erase-una-vez-mis-xv-anos-johanna/', evento: 'XV años', colores: 'celeste', estilo: 'flores y mariposas, cuento "Érase una vez"', tema: 'Celeste' },
     { url: 'https://invitartes.com/xv-anos-anghelith-cuando-el-cielo-se-lleno-de-estrellas/', evento: 'XV años', colores: 'azul y amarillo', estilo: 'cielo pintado al estilo de Van Gogh', tema: 'Vincent van Gogh' },
@@ -31,7 +31,7 @@ const MODELOS = [
     { url: 'https://invitartes.com/invitacion-xv-anos-lia-haro/', evento: 'XV años', colores: '', estilo: 'velas y rosas', tema: 'La bella y la bestia' },
     { url: 'https://invitartes.com/mis-xv-isabela-mi-historia-bajo-la-rosa-eterna-copy/', evento: 'XV años', colores: 'dorado', estilo: 'velas y rosas rojas, "bajo la rosa eterna"', tema: 'La bella y la bestia' },
     { url: 'https://invitarts.com/mis-xv-bianca-rosell-una-celebracion-unica/', evento: 'XV años', colores: 'rosa', estilo: '', tema: 'Rosa' },
-    { url: 'https://invitarts.com/ema-montesdeoca-%e2%9c%a8-mis-xv-una-celebracion-unica/', evento: 'XV años', colores: '', estilo: '', tema: 'Valiente (Mérida)' },
+    { url: 'https://invitarts.com/ema-montesdeoca-%e2%9c%a8-mis-xv-una-celebracion-unica/', evento: 'XV años', colores: 'verde esmeralda', estilo: 'con caballos', tema: 'Valiente (Mérida)' },
     // ── Otros eventos ──
     { url: 'https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/', evento: 'bautizo de niña', colores: 'rosa', estilo: 'tierno (aunque el enlace dice XV, es un bautizo)' },
     { url: 'https://invitarts.com/revelacion-de-genero-una-celebracion-unica/', evento: 'revelación de género o baby shower', colores: 'crema, beige y verde hoja', estilo: 'leoncitos, neutral para niño o niña' },
