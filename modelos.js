@@ -1,5 +1,6 @@
 // Modelos de invitación que la IA puede enviar, por tipo de evento y colores,
 // y un ranking de cuáles consiguen más ventas (se calcula con los chats).
+// `tema` (solo XV años): la temática o el color que Cristopher asignó a ese modelo; es el primero que se manda cuando lo piden.
 const MODELOS = [
     // ── Bodas ──
     { url: 'https://invitarts.com/boda-cristina-josue-una-celebracion-unica/', evento: 'boda', colores: 'verde salvia y dorado', estilo: 'mapa mundial, ideal para parejas viajeras o boda destino' },
@@ -17,11 +18,20 @@ const MODELOS = [
     { url: 'https://invitarts.com/willy-beisy-un-amor-eterno-muestra/', evento: 'boda', colores: 'marfil, dorado y rosas rosadas', estilo: 'clásico romántico' },
     // ── XV años ──
     { url: 'https://invitarts.com/mis-xv-denisse-dayana-una-celebracion-unica-muestra/', evento: 'XV años', colores: 'rosa palo y dorado', estilo: 'mariposas y flores en relieve' },
-    { url: 'https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/', evento: 'XV años', colores: 'verde salvia (menta) con rosas', estilo: 'con foto de la quinceañera' },
-    { url: 'https://invitarts.com/alina-sophia-%e2%9c%a8-mis-xv-una-celebracion-unica/', evento: 'XV años', colores: 'verde salvia y rosa', estilo: 'botánico con tiara y fotos' },
+    { url: 'https://invitarts.com/vivi-zambrano-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/', evento: 'XV años', colores: 'verde salvia (menta) con rosas', estilo: 'con foto de la quinceañera', tema: 'La princesa y el sapo (Tiana)' },
+    { url: 'https://invitarts.com/alina-sophia-%e2%9c%a8-mis-xv-una-celebracion-unica/', evento: 'XV años', colores: 'verde salvia y rosa', estilo: 'botánico con tiara y fotos', tema: 'Bosque encantado' },
     { url: 'https://invitartes.com/erase-una-vez-mis-xv-anios-rafaela/', evento: 'XV años', colores: 'café chocolate, crema y dorado', estilo: 'cuento "Érase una vez"' },
     { url: 'https://invitarts.com/milenna-guzman-%e2%9c%a8-mis-xv-una-celebracion-unica-muestra/', evento: 'XV años', colores: 'negro y plateado', estilo: 'moderno elegante' },
-    { url: 'https://invitartes.com/erase-una-vez-mis-xv-anos-sheyla-muestra/', evento: 'XV años', colores: 'morado, azul noche y dorado', estilo: 'cuento de hadas tipo Alicia' },
+    { url: 'https://invitartes.com/erase-una-vez-mis-xv-anos-sheyla-muestra/', evento: 'XV años', colores: 'morado, azul noche y dorado', estilo: 'cuento de hadas', tema: 'Alicia en el país de las maravillas' },
+    { url: 'https://invitarts.com/mis-xv-rashell-santillan-una-celebracion-unica/', evento: 'XV años', colores: '', estilo: '', tema: 'Rapunzel (Enredados)' },
+    { url: 'https://invitartes.com/erase-una-vez-mis-xv-anos-corina/', evento: 'XV años', colores: 'verde agua, verde esmeralda y dorado', estilo: 'cuento "Érase una vez"', tema: 'Verdes en general (verde agua, esmeralda…)' },
+    { url: 'https://invitartes.com/erase-una-vez-mis-xv-anos-johanna/', evento: 'XV años', colores: 'celeste', estilo: 'flores y mariposas, cuento "Érase una vez"', tema: 'Celeste' },
+    { url: 'https://invitartes.com/xv-anos-anghelith-cuando-el-cielo-se-lleno-de-estrellas/', evento: 'XV años', colores: 'azul y amarillo', estilo: 'cielo pintado al estilo de Van Gogh', tema: 'Vincent van Gogh' },
+    { url: 'https://invitartes.com/quinceanos-de-victoria/', evento: 'XV años', colores: 'azul noche y plateado', estilo: 'cielo estrellado con bola disco', tema: 'La noche estrellada (cielo de estrellas)' },
+    { url: 'https://invitartes.com/invitacion-xv-anos-lia-haro/', evento: 'XV años', colores: '', estilo: 'velas y rosas', tema: 'La bella y la bestia' },
+    { url: 'https://invitartes.com/mis-xv-isabela-mi-historia-bajo-la-rosa-eterna-copy/', evento: 'XV años', colores: 'dorado', estilo: 'velas y rosas rojas, "bajo la rosa eterna"', tema: 'La bella y la bestia' },
+    { url: 'https://invitarts.com/mis-xv-bianca-rosell-una-celebracion-unica/', evento: 'XV años', colores: 'rosa', estilo: '', tema: 'Rosa' },
+    { url: 'https://invitarts.com/ema-montesdeoca-%e2%9c%a8-mis-xv-una-celebracion-unica/', evento: 'XV años', colores: '', estilo: '', tema: 'Valiente (Mérida)' },
     // ── Otros eventos ──
     { url: 'https://invitarts.com/mis-xv-samara-macarena-una-celebracion-unica/', evento: 'bautizo de niña', colores: 'rosa', estilo: 'tierno (aunque el enlace dice XV, es un bautizo)' },
     { url: 'https://invitarts.com/revelacion-de-genero-una-celebracion-unica/', evento: 'revelación de género o baby shower', colores: 'crema, beige y verde hoja', estilo: 'leoncitos, neutral para niño o niña' },
@@ -58,7 +68,7 @@ function textoGuia(catalogo) {
     const lineas = [];
     for (const [evento, ms] of Object.entries(grupos)) {
         lineas.push(`- ${evento[0].toUpperCase() + evento.slice(1)}:`);
-        for (const m of ms) lineas.push(`  · ${[m.colores, m.estilo].filter(Boolean).join(' · ') || 'ejemplo'}: ${m.url}`);
+        for (const m of ms) lineas.push(`  · ${[m.tema && `*${m.tema}*`, m.colores, m.estilo].filter(Boolean).join(' · ') || 'ejemplo'}: ${m.url}`);
     }
     lineas.push(`- Catálogo completo: ${catalogo}`);
     lineas.push('Save the date (NO son invitaciones: nunca los mande como ejemplo de boda, XV ni de otro evento; solo cuando el cliente pide un *save the date*):');
@@ -94,7 +104,7 @@ function textoMasVendidos(userStates, max = 6) {
     const top = ranking(userStates).filter(s => s.ventas > 0).slice(0, max);
     if (!top.length) return '';
     return 'Modelos que más ventas nos han conseguido (cuando le sirvan al cliente por tipo de evento y colores, prefiera estos):\n' +
-        top.map(s => `- ${s.modelo.evento}, ${s.modelo.colores || 'save the date'}: ${s.url} (${s.ventas} ${s.ventas === 1 ? 'venta' : 'ventas'} de ${s.envios} ${s.envios === 1 ? 'chat' : 'chats'})`).join('\n');
+        top.map(s => `- ${s.modelo.evento}, ${s.modelo.colores || s.modelo.tema || 'save the date'}: ${s.url} (${s.ventas} ${s.ventas === 1 ? 'venta' : 'ventas'} de ${s.envios} ${s.envios === 1 ? 'chat' : 'chats'})`).join('\n');
 }
 
 // Para el correo del resumen.
@@ -102,7 +112,7 @@ function textoRanking(userStates) {
     const r = ranking(userStates).filter(s => s.envios > 0);
     if (!r.length) return '';
     return 'Modelos enviados y ventas (cliente mandó comprobante después de recibirlo):\n' +
-        r.map(s => `- ${s.ventas}/${s.envios} · ${s.modelo.evento}, ${s.modelo.colores || '-'}: ${s.url}`).join('\n');
+        r.map(s => `- ${s.ventas}/${s.envios} · ${s.modelo.evento}, ${s.modelo.colores || s.modelo.tema || '-'}: ${s.url}`).join('\n');
 }
 
 module.exports = { MODELOS, esSaveTheDate, ejemploMalEtiquetado, modelosEnTexto, textoGuia, ranking, textoMasVendidos, textoRanking };

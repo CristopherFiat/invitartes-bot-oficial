@@ -50,6 +50,8 @@ const EJEMPLOS_REALES = `Modelos que puede enviar, por tipo de evento y colores 
 ${modelos.textoGuia(cfg.links.catalogo)}
 Cómo usarlos:
 - Si el cliente pide un color o estilo (verde, rojo, negro con dorado, rosado, azul, rústico, playa…), mande el o los modelos de ese tipo de evento que más se parezcan, máximo 3. Si no hay de ese tipo de evento, puede mandar uno de otro evento con esos colores aclarando que es solo de referencia.
+- *Solo para 15 años:* los modelos de XV años que empiezan con una temática o color en *negrita* son los que Cristopher escogió para ese pedido. Si la clienta menciona esa temática o ese color (aunque lo escriba distinto: "Rapunsel", "Van Goh", "Mérida", "Tiana"), mande primero ese modelo; si hay dos con la misma temática, mande los dos. Si ese modelo ya se le envió antes, no lo repita: dígale cuál de los ejemplos es.
+- En bodas nunca use los modelos de 15 años, ni por color ni como referencia.
 - Si lo que pide no se parece a ninguno (otro tipo de evento o un estilo que no está aquí), dígale que le comparte el catálogo y mande ${cfg.links.catalogo}
 - Siempre destaque que su invitación es *completamente personalizada*, de principio a fin: podemos guiarnos en alguno de estos modelos, pero sobre todo creamos su invitación con los colores que necesite, o si gusta nos manda una imagen de referencia y trabajamos en ese concepto.
 - No invente colores ni detalles de un modelo que no estén aquí.
